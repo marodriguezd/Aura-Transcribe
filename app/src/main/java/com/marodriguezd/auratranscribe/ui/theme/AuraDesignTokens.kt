@@ -107,6 +107,17 @@ object AuraDesignTokens {
         val FloatingBorderDark = listOf(Color(0x42D8EFE2), Color(0x1F85D7AE), Color(0x12E2F4EC))
         val FloatingBorderLight = listOf(Color(0xE6FFFFFF), Color(0xFFB9CBC0))
 
+        // The IME sheet's dark fill (§3.19; Neon re-audit nº 2,
+        // decision 2a): the one MonolithFloating seat whose dark
+        // fill is not the tier's — the sheet steps down to the
+        // canvas ink (the MonolithFlow dark fill) so the acoustic
+        // chamber's #242E33 bezel and the #273136 keys read as
+        // steps above it instead of merging into it. The light
+        // scheme keeps FloatingFillLight, and the tier's hairline
+        // and shadow are unchanged: only the fill is the seat's
+        // own, passed as AuraSurface's containerColor.
+        val ImeSheetFillDark = Color(0xFF1A1B23)
+
         // The active model card's slight tint (§3.6, wave 6):
         // the elevated step stepped toward the affirmative,
         // worn with the affirmative hairline by the one

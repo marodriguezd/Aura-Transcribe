@@ -192,8 +192,22 @@ fun ImeKeyboard(
     // 12 dp padding, the same inset reading — inside the sheet,
     // so the window's height behaviour is the P5 one's; only the
     // paint under them changed, from the flat scheme surface to
-    // the monolith (the tinted glass until wave 1).
-    AuraSurface(modifier = modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating) {
+    // the monolith (the tinted glass until wave 1). The dark
+    // scheme's fill is the seat's own (§3.19; Neon re-audit
+    // nº 2, decision 2a): ImeSheetFillDark steps the sheet down
+    // to the canvas ink so the chamber's bezel does not merge
+    // into it; the light scheme keeps the tier's
+    // FloatingFillLight, and the hairline and shadow stay the
+    // tier's.
+    AuraSurface(
+        modifier = modifier.fillMaxWidth(),
+        tier = AuraSurfaceTier.MonolithFloating,
+        containerColor = if (LocalAuraDarkTheme.current) {
+            AuraDesignTokens.Monolith.ImeSheetFillDark
+        } else {
+            AuraDesignTokens.Monolith.FloatingFillLight
+        },
+    ) {
         Column(
             modifier = Modifier.padding(
                 start = 12.dp,
