@@ -171,6 +171,38 @@ fun AuraSecondaryButton(
     )
 }
 
+// The destructive register (§3.2): the contained coral — a
+// filled button on the scheme's errorContainer with its
+// onErrorContainer content (#2E1E22 / #F4948C dark, #FADEDC /
+// #5C1512 light, §2.7), wearing the same squircle and pressed
+// morph as the filled pair. It is the confirm action of the
+// delete confirmations: the one seat where the language spends
+// a filled destructive button, so the verb that destroys reads
+// as the family's contained error, never as the affirmative.
+@Composable
+fun AuraDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(
+            shape = AuraSquircleSmall,
+            pressedShape = AuraSquirclePressed,
+        ),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = scheme.errorContainer,
+            contentColor = scheme.onErrorContainer,
+        ),
+        content = content,
+    )
+}
+
 // The quiet action of the frames (e.g. "Borrar historial"): a text
 // button in the theme's primary colour, same squircle shape and
 // pressed morph as the filled pair.
