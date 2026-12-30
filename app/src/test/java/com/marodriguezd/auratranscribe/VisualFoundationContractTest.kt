@@ -680,8 +680,9 @@ class VisualFoundationContractTest {
         // the old pair: its seat is re-fixed with wave 4, which
         // owns the bubble.
         val buttons = mainSource("ui/components/AuraButtons.kt")
-        assertTrue(buttons.contains("AuraDesignTokens.Affirmative.Container"))
-        assertTrue(buttons.contains("AuraDesignTokens.Affirmative.ContentDark"))
+        assertTrue(buttons.contains("AuraDesignTokens.Affirmative"))
+        assertTrue(buttons.contains("affirmative.Container"))
+        assertTrue(buttons.contains("affirmative.ContentDark"))
         assertFalse(
             buttons.contains(
                 "containerColor = MaterialTheme.colorScheme.primary,"
