@@ -126,12 +126,7 @@ fun SubtitleCaption(
                         fontSize = 18.sp,
                     ),
                 )
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(SurfaceBrightDark, AuraSquircleSmall),
-                ) {
+                IconButton(onClick = onClose, modifier = Modifier.size(48.dp).background(SurfaceBrightDark, AuraSquircleSmall)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_close),
                         contentDescription = stringResource(R.string.action_close),
