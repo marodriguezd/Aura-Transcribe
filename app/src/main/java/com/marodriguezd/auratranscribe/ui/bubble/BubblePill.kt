@@ -129,11 +129,13 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  * ([AuraBubbleTokens]), invariant across schemes: an overlay does
  * not know the luminance of the app beneath it. Shadows are the
  * proposal's tinted 12 dp pair, where the old 6 dp default-black
- * shadow all but vanished on light backgrounds. The card keeps
- * the tinted glass for this piece (its layout and scheme-role
- * texts are untouched), and the dismiss target keeps its scrim
- * paint (its hover states are the View era's and the proposal
- * specifies none).
+ * shadow all but vanished on light backgrounds. Since wave 4
+ * the rest of the window wears the same family: the expanded
+ * card is this bezel with the well as its header band, and the
+ * dismiss target is the family's contained coral squircle — no
+ * glass and no scrim paint remain anywhere in the window, and
+ * the target's hover feedback (the growth, the glyph's rise to
+ * full alpha) is the View era's, re-painted.
  *
  * Transfers from the proposal that are NOT literal, by design:
  * the proposal's per-piece Lamé exponents (3,1–3,8) are drawn with
@@ -683,7 +685,13 @@ private fun CopyCircle(
  * under the family's tinted 12 dp shadow. `clickable` is the
  * Compose counterpart of today's clickable wrappers: the tap is
  * consumed here and never reaches the host view's touch listener,
- * as with the XML circles it replaces. */
+ * as with the XML circles it replaces. The glyph box fills the
+ * tile before it centres its content: without the fill it wraps
+ * the glyph and the centring aligns a wrap-sized box in the
+ * surface's top-start, so the ✕, the check and the copy glyph
+ * painted small and stuck to the corner instead of centred
+ * (the maintainer's measurement of 2026-12-27; the glyph sizes
+ * themselves are the proposal's table and do not move). */
 @Composable
 private fun ActionTile(
     background: Color,
@@ -702,7 +710,10 @@ private fun ActionTile(
             .size(48.dp)
             .clickable(onClick = onClick),
     ) {
-        Box(contentAlignment = Alignment.Center) { content() }
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
