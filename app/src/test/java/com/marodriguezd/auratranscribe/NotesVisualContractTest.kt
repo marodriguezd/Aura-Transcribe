@@ -129,4 +129,17 @@ class NotesVisualContractTest {
         assertTrue(activity.contains("AuraAuroraShell {"))
         assertTrue(screenSource().contains("containerColor = Color.Transparent"))
     }
+
+    @Test
+    fun theCloseGlyphTakesOnSurfaceExplicitly() {
+        // R-02 (reaudit 2): the header's close glyph must carry
+        // the scheme's onSurface as its tint in the source —
+        // left to the ambient content colour it rendered in a
+        // fixed near-black and was invisible on the dark canvas
+        // (1,17:1 measured on device).
+        val closeIcon = screenSource()
+            .substringAfter("Icons.Filled.Close")
+            .substringBefore(")")
+        assertTrue(closeIcon.contains("tint = MaterialTheme.colorScheme.onSurface"))
+    }
 }
