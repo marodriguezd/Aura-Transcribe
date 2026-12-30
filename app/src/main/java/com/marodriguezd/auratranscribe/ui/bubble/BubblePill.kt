@@ -107,10 +107,13 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
  *    dispatched-to-composition, and the root listener starves
  *    (the 1.3.0 tap failure — see [BubbleSurface]).
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
- *    [WaveformEnvelope] math, frame rules and bar geometry as the
- *    original `WaveformView.onDraw` (the View-era original, removed
- *    in the escoba — its last version lives in git history), fed by
- *    the same level values.
+ *    [WaveformEnvelope] math and frame rules as the original
+ *    `WaveformView.onDraw` (the View-era original, removed in the
+ *    escoba — its last version lives in git history), fed by the
+ *    same level values. The centre visor's bar geometry is the
+ *    seed's fixed 11-bar drawing (see the fidelity note below);
+ *    the envelope's targets and weights are count-parameterised,
+ *    so the shaping the level drives is unchanged.
  *
  * **The material since the maintainer's Ruta B verdict
  * (2026-12-27).** The pill no longer wears the tinted glass: on
@@ -144,18 +147,19 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
  * centre capsule rides [AuraSquircleCapsule] (n = 3,2) with
  * its visor at n = 3,1, and the action tiles draw at n = 3,7,
  * each at the proposal's radii on the house curve family of
- * `Shapes.kt`. Two transfers remain, by design: the proposal's
- * wave drawing (11 bars of 3,0 dp) is its preview's rendering,
- * while the shipped wave is the 9-bar [WaveformEnvelope] port
- * whose geometry is parity with the original `WaveformView` —
- * it keeps its real geometry, centred in the visor, in the
- * token's primary; and the mark keeps the house vector
- * `ic_aura_mark` (the A of five bars is the app-wide brand
- * asset, drawn in Home, Dictionary and Settings too) at the
- * proposal's 26 dp in the primary — the proposal's 3,1 dp
- * stroke and midline bar heights are its own redrawing of
- * that mark, and the contrast defect it measured is answered
- * by the well beneath it, not by redrawing the brand.
+ * `Shapes.kt`; and the centre wave is drawn at the seed's
+ * fixed geometry (11 bars of 3,0 dp, 4,0 dp gaps, heights
+ * 7–24 dp, centred in the visor) over the [WaveformEnvelope]
+ * shaping math. One transfer remains, by design: the mark
+ * keeps the house vector `ic_aura_mark` (the A of five bars
+ * is the app-wide brand asset, drawn in Home, Dictionary and
+ * Settings too) at the proposal's 26 dp in the primary — the
+ * proposal's 3,1 dp stroke and midline bar heights are its
+ * own redrawing of that mark, and the contrast defect it
+ * measured is answered by the well beneath it, not by
+ * redrawing the brand. The card header's miniature wave is
+ * not the seed's seat and keeps the envelope port's 9-bar
+ * geometry, as does the IME strip.
  * Geometry, glyph precedence and badge logic are §11.1's and
  * do not move.
  */
@@ -481,8 +485,16 @@ private fun ActiveCapsule(
                     dimmed = state.glyph == OverlayPillPolicy.Glyph.BUSY,
                     active = waveformActive,
                     barColor = AuraBubbleTokens.BrandPrimary,
+                    barCount = AuraBubbleTokens.WaveBarCount,
+                    barWidth = AuraBubbleTokens.WaveBarWidth,
+                    barGap = AuraBubbleTokens.WaveBarGap,
+                    minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
+                    maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
                     modifier = Modifier
-                        .size(width = 56.dp, height = 24.dp)
+                        .size(
+                            width = AuraBubbleTokens.WaveWidth,
+                            height = AuraBubbleTokens.WaveHeight,
+                        )
                         .align(Alignment.Center),
                 )
             } else {
@@ -728,15 +740,25 @@ private fun ActionTile(
 }
 
 /**
- * The live waveform, ported — not approximated — from the original
- * `WaveformView` (removed in the escoba; this port is now the only
- * copy, and the original lives in git history):
- * same [WaveformEnvelope] targets, same one-pole advance, same 0.4 s
- * level timeout, same 50 ms idle cadence, same bar geometry
- * (unit = w / (count + (count − 1) · 0.65), min height 1.15 · bar
- * width, max height 0.92 · h, per-bar alpha from the envelope weight),
- * and the same degradation: with animations disabled or TalkBack's
- * touch exploration on, the envelope is drawn statically.
+ * The live waveform: its shaping is ported — not approximated —
+ * from the original `WaveformView` (removed in the escoba; this
+ * port is now the only copy, and the original lives in git
+ * history): same [WaveformEnvelope] targets, same one-pole
+ * advance, same 0.4 s level timeout, same 50 ms idle cadence,
+ * per-bar alpha from the envelope weight, and the same
+ * degradation: with animations disabled or TalkBack's touch
+ * exploration on, the envelope is drawn statically.
+ *
+ * Bar geometry is the caller's. By default it is the port's own
+ * ([WaveformEnvelope.BAR_COUNT] bars; unit = w / (count +
+ * (count − 1) · 0.65); min height 1.15 · bar width capped by
+ * the envelope; max height 0.92 · h), which the card header's
+ * miniature and the IME strip keep. The pill's centre visor
+ * passes the seed's fixed geometry instead (SEMILLA-BURBUJA
+ * §4.2: 11 bars of 3,0 dp, 4,0 dp gaps, heights 7–24 dp — the
+ * wave tokens on [AuraBubbleTokens]); the envelope's targets
+ * and weights are count-parameterised, so the shaping the
+ * level drives is identical either way.
  */
 @Composable
 internal fun BubbleWaveform(
@@ -746,10 +768,15 @@ internal fun BubbleWaveform(
     recording: Boolean = true,
     modifier: Modifier = Modifier,
     barColor: Color? = null,
+    barCount: Int = WaveformEnvelope.BAR_COUNT,
+    barWidth: Dp? = null,
+    barGap: Dp? = null,
+    minBarHeight: Dp? = null,
+    maxBarHeight: Dp? = null,
 ) {
     val context = LocalContext.current
     val animate = remember(context) { waveformAnimationsAllowed(context) }
-    val barLevels = remember { FloatArray(WaveformEnvelope.BAR_COUNT) }
+    val barLevels = remember(barCount) { FloatArray(barCount) }
     val currentLevel by rememberUpdatedState(level)
     var frameTick by remember { mutableLongStateOf(0L) }
 
@@ -824,23 +851,24 @@ internal fun BubbleWaveform(
         if (w <= 0f || h <= 0f) return@Canvas
         val count = barLevels.size
         val unit = w / (count + (count - 1) * GAP_RATIO)
-        val barWidth = maxOf(1f, unit)
-        val gap = barWidth * GAP_RATIO
-        val radius = barWidth / 2f
-        val rowWidth = count * barWidth + (count - 1) * gap
+        val barWidthPx = barWidth?.toPx() ?: maxOf(1f, unit)
+        val gapPx = barGap?.toPx() ?: barWidthPx * GAP_RATIO
+        val radius = barWidthPx / 2f
+        val rowWidth = count * barWidthPx + (count - 1) * gapPx
         val start = (w - rowWidth) / 2f
-        val minHeight = WaveformEnvelope.minBarHeight(barWidth, h)
-        val maxHeight = h * MAX_BAR_HEIGHT_FRACTION
+        val minHeight = minBarHeight?.toPx()
+            ?: WaveformEnvelope.minBarHeight(barWidthPx, h)
+        val maxHeight = maxBarHeight?.toPx() ?: h * MAX_BAR_HEIGHT_FRACTION
         val centerY = h / 2f
         for (i in 0 until count) {
             val amplitude = barLevels[i].coerceIn(0f, 1f)
             val height = minHeight + (maxHeight - minHeight) * amplitude
-            val left = start + i * (barWidth + gap)
+            val left = start + i * (barWidthPx + gapPx)
             val weight = WaveformEnvelope.weight(i, count)
             drawRoundRect(
                 color = paint,
                 topLeft = Offset(left, centerY - height / 2f),
-                size = Size(barWidth, height),
+                size = Size(barWidthPx, height),
                 cornerRadius = CornerRadius(radius, radius),
                 alpha = 1f - (1f - weight) * 70f / 255f,
             )

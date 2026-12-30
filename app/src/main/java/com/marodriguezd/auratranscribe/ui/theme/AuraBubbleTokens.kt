@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.dp
  * §1 argues.
  *
  * Values are the proposal's Ruta B table, verbatim where Compose
- * can carry them; the transfers that could not be literal (the
- * preview's per-piece Lamé exponents against the house's single
- * exponent-4 squircle, the preview's 11-bar wave drawing against
- * the shipped 9-bar [com.marodriguezd.auratranscribe.WaveformEnvelope]
- * port, the brand vector's own bar geometry) are recorded in
+ * can carry them — since the fidelity piece (audit D-34) that
+ * includes the per-piece Lamé exponents the seats pass to their
+ * shapes and the centre wave's fixed geometry below. The one
+ * transfer that remains, the brand mark's own bar drawing
+ * against the proposal's redrawing of it, is recorded in
  * `BubblePill`'s doc, where the paint lives.
  */
 object AuraBubbleTokens {
@@ -145,4 +145,21 @@ object AuraBubbleTokens {
     /** The well corner radius on the centre capsule: half the
      * 39 dp visor height. */
     val CentreWellRadius: Dp = 19.5.dp
+
+    // ── Centre wave geometry (Ruta B §4.2) ───────────────────
+    /** The centre visor's wave, as the seed fixes it: 11 bars
+     * of 3,0 dp with 4,0 dp gaps — a 73 dp row centred in the
+     * 115 dp visor — and bar heights ranging 7–24 dp. Only the
+     * geometry is fixed here; the shaping math is
+     * [com.marodriguezd.auratranscribe.WaveformEnvelope]'s,
+     * whose targets and weights are count-parameterised, so
+     * the live wave the level drives is the same one, drawn at
+     * the proposal's bar geometry. */
+    val WaveBarCount: Int = 11
+    val WaveBarWidth: Dp = 3.dp
+    val WaveBarGap: Dp = 4.dp
+    val WaveWidth: Dp = 73.dp
+    val WaveHeight: Dp = 24.dp
+    val WaveMinBarHeight: Dp = 7.dp
+    val WaveMaxBarHeight: Dp = 24.dp
 }
