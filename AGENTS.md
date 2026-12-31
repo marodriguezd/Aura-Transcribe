@@ -720,7 +720,7 @@ device-verified — **discipline only** at that layer.
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
 `OnDeviceSubtitleTranslatorTest`, `SubtitleHoldPolicyTest`,
-`SubtitleHoldTranslationTest`,
+`SubtitleHoldTranslationTest`, `SubtitleSessionSourcePolicyTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 
