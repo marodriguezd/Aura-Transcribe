@@ -381,6 +381,7 @@ class LiveSubtitleService : Service() {
             MarkerFileHelper.readString(this, MarkerStore.MODEL_LANGUAGE, "auto") ?: "auto"
         mSubtitleSourceLanguage = SubtitlePrefs.getSourceLanguage(this)
         mSessionResolvedSourceCode = null
+        mSourcePolicy = SubtitleSessionSourcePolicy()
         mSubtitleContextWindow = SubtitleContextWindow()
         resetTranslationState()
         mTranslationMode = SubtitleTranslationTargets.AUTO != mTranslationTarget
@@ -603,6 +604,7 @@ class LiveSubtitleService : Service() {
     private var mModelLanguage = "auto"
     private var mSubtitleSourceLanguage: String = SubtitleTranslationTargets.AUTO
     private var mSessionResolvedSourceCode: String? = null
+    private var mSourcePolicy = SubtitleSessionSourcePolicy()
     private var mTranslator: SubtitleTranslator? = null
     private var mSubtitleContextWindow: SubtitleContextWindow? = null
     private val mCaptionBuffer = CaptionSegmentBuffer()
@@ -753,13 +755,38 @@ class LiveSubtitleService : Service() {
         enqueueTranslation(text)
     }
 
+    /**
+     * Observes one closed sentence's source resolution in the
+     * session source policy (Pieza 3; grill S7). Called once per
+     * final, at close: the first confident resolution fixes the
+     * session source, later detections never overwrite it, and a
+     * sustained deviation fires the one-time notice. The pump
+     * and the completion path do NOT observe — they use the code
+     * in force — so one final can never be counted twice.
+     */
     private fun resolveSource(text: String) {
-        val sc = SourceLanguageResolver.resolve(
+        val resolved = SourceLanguageResolver.resolve(
             text, mSubtitleSourceLanguage,
             mModelLanguage, mSessionResolvedSourceCode,
         )
-        if (sc != null) mSessionResolvedSourceCode = sc
+        val observation = mSourcePolicy.observe(resolved, isConfidentResolution(text))
+        if (observation.sourceToUse != null) mSessionResolvedSourceCode = observation.sourceToUse
+        if (observation.fireNotice) notifyOtherLanguageDetected()
     }
+
+    /**
+     * Whether the resolver's answer for [text] is a real
+     * determination — the user-chosen source tag, the model
+     * language or the lexicon detection, the cascade's first
+     * three steps — rather than its session-memory fallback,
+     * which only echoes the code already in force and so can
+     * neither fix the session source nor count as a deviation
+     * from it.
+     */
+    private fun isConfidentResolution(text: String): Boolean =
+        SourceLanguageResolver.primaryCode(mSubtitleSourceLanguage) != null ||
+            SourceLanguageResolver.primaryCode(mModelLanguage) != null ||
+            SourceLanguageResolver.detectFromTextWithLexicon(text) != null
 
     private fun enqueueTranslation(text: String) {
         mTranslationQueue.enqueue(text)
@@ -769,10 +796,17 @@ class LiveSubtitleService : Service() {
     private fun pumpTranslationQueue() {
         val translator = mTranslator ?: return
         val job = mTranslationQueue.begin() ?: return
-        val sourceCode = SourceLanguageResolver.resolve(
-            job.text, mSubtitleSourceLanguage, mModelLanguage, mSessionResolvedSourceCode,
-        )
-        if (sourceCode != null) mSessionResolvedSourceCode = sourceCode
+        // The session source in force (Pieza 3): fixed at the
+        // first confident final and never re-resolved per phrase
+        // — a queued job translates with the session's language,
+        // even if its own text would detect differently. The
+        // fallback resolution only covers a job whose close
+        // resolved nothing; it does not observe and never
+        // overwrites the code in force.
+        val sourceCode = mSessionResolvedSourceCode
+            ?: SourceLanguageResolver.resolve(
+                job.text, mSubtitleSourceLanguage, mModelLanguage, null,
+            )
         val targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget)
         val now = System.currentTimeMillis()
         val contextPrefix = mSubtitleContextWindow?.effectiveContextPrefix(sourceCode, now) ?: ""
@@ -874,7 +908,10 @@ class LiveSubtitleService : Service() {
             pumpTranslationQueue()
             return
         }
-        resolveSource(job.text)
+        // No re-resolution here (Pieza 3): the job's final was
+        // already observed at close, and observing the same text
+        // again would count one final twice in the session source
+        // policy. The code in force is the one the close left.
         mSubtitleContextWindow?.recordFinal(
             job.text, translated,
             mSessionResolvedSourceCode, System.currentTimeMillis(),
@@ -918,6 +955,22 @@ class LiveSubtitleService : Service() {
         if (mTranslationUnavailableNotified) return
         mTranslationUnavailableNotified = true
         UiNotify.longToast(this, R.string.subs_translation_unavailable)
+    }
+
+    /**
+     * A sustained run of finals is being detected in a language
+     * other than the session's (Pieza 3; grill S7): the user is
+     * told once, on both channels the service already has — the
+     * toast, and the strip's status line (the plain snapshot the
+     * waiting and problem lines use; the next published cue
+     * re-renders the caption window over it). The session itself
+     * does not move: source, translation and ASR keep running in
+     * the session's language — no silent holes, and no silent
+     * switch either.
+     */
+    private fun notifyOtherLanguageDetected() {
+        UiNotify.longToast(this, R.string.subs_other_language_notice)
+        pushCaption(SubtitleCaptionState(getString(R.string.subs_other_language_notice)))
     }
 
     private fun renderTranslatedCaption() {

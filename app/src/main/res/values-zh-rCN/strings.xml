@@ -65,6 +65,7 @@
     <string name="live_subs_desc">选择字幕语言，然后开始为设备音频生成字幕。</string>
     <string name="subtitle_translation_saved">字幕翻译已保存</string>
     <string name="subs_translation_unavailable">此设备不支持字幕翻译；将显示原语言。</string>
+    <string name="subs_other_language_notice">检测到另一种语言；字幕将继续使用本次会话的语言。</string>
     <string name="subtitle_translation_downloading">正在下载翻译模型…</string>
     <string name="subtitle_translation_ready">翻译模型已就绪</string>
     <string name="subtitle_translation_download_failed">无法下载翻译模型；字幕将保留原语言</string>
