@@ -64,7 +64,7 @@
     <string name="live_subs_title">Sottotitoli in tempo reale</string>
     <string name="live_subs_desc">Scegli la lingua dei sottotitoli, poi inizia a sottotitolare l\'audio del dispositivo.</string>
     <string name="subtitle_translation_saved">Traduzione sottotitoli salvata</string>
-    <string name="subs_translation_unavailable">La traduzione dei sottotitoli non è disponibile su questo dispositivo; viene mostrata la lingua originale.</string>
+    <string name="subs_translation_unavailable">La traduzione dei sottotitoli non è disponibile su questo dispositivo; i sottotitoli non verranno tradotti.</string>
     <string name="subs_other_language_notice">È stata rilevata un\'altra lingua; i sottotitoli resteranno nella lingua della sessione.</string>
     <string name="subtitle_translation_downloading">Download del modello di traduzione…</string>
     <string name="subtitle_translation_ready">Modello di traduzione pronto</string>
