@@ -27,9 +27,9 @@ import kotlin.math.min
  * minus its view writes, so the parity claim is checkable in code:
  * same inputs → same [SubtitleCaptionState] the `TextView` showed.
  *
- * What stays in the service (as caller state): the stabilizer, the
- * committed/segment buffers, the session generations, the
- * monotonic-display guard and the translation orchestration. What
+ * What stays in the service (as caller state): the presentation
+ * hold, the committed/segment buffers, the session generations,
+ * the monotonic-display guard and the translation orchestration. What
  * lives here: only the final `setText` replacements — the snapshots
  * computed by the windowing ports below — plus the window params,
  * the overflow-cut measurer, the drag listener and the host factory.

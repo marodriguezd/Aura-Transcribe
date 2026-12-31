@@ -78,9 +78,21 @@ class SubtitleHoldPolicy(private val delayMs: Long) {
      * cue is waiting.
      */
     fun dropOldestPending(): Boolean {
-        val cue = held.firstOrNull { !it.ready } ?: return false
+        return retireOldestPending() != null
+    }
+
+    /**
+     * The retiring half of [dropOldestPending], handing the
+     * caller the cue's held text — for a cue that never completed,
+     * the original sentence — so the session record can keep it
+     * (design H1.2: the record keeps the cue with its original
+     * text; the display never sees it). Returns null when no cue
+     * is waiting.
+     */
+    fun retireOldestPending(): String? {
+        val cue = held.firstOrNull { !it.ready } ?: return null
         held.remove(cue)
-        return true
+        return cue.text
     }
 
     /**

@@ -220,11 +220,23 @@ class LiveSubtitleService : Service() {
         if (!mSessionActive) return
         mSessionActive = false
         mSessionGeneration++
-        // Session stop: cues still inside their presentation delay belong
-        // to the session record even though they will never be shown —
-        // flush them into the SRT log in close order before it renders.
-        for (text in mHoldPolicy.dueCues(Long.MAX_VALUE)) {
-            logFinalizedCue(text)
+        // Session stop: cues still inside their presentation hold
+        // belong to the session record even though they will never
+        // be shown — flush them into the SRT log in close order
+        // before it renders. Publishable cues log with the text
+        // they would have shown; a cue still waiting on its
+        // translation (Pieza 2) retires here and logs with its
+        // original text, so the record keeps every closed sentence
+        // (S6; design H1) while the original never reached the
+        // screen.
+        while (true) {
+            val due = mHoldPolicy.dueCues(Long.MAX_VALUE)
+            if (due.isNotEmpty()) {
+                for (text in due) logFinalizedCue(text)
+                continue
+            }
+            val retired = mHoldPolicy.retireOldestPending() ?: break
+            logFinalizedCue(retired)
         }
         flushSrtSession()
         isRecording = false
@@ -324,21 +336,9 @@ class LiveSubtitleService : Service() {
     /** Clears every in-flight translation and the text built from it. */
     private fun resetTranslationState() {
         mTranslationQueue.reset()
-        mUtteranceGeneration++
         mCaptionBuffer.clear()
-        mLastPartial = ""
-        mLastTranslatedPartial = ""
-        mLastPartialSource = ""
-        mPendingPartialSource = null
-        mPartialBusy = false
-        mTranslationFallbackToOriginal = false
         mTranslationUnavailableNotified = false
         mSubtitleContextWindow?.clearCache()
-        val stabilizer = mDisplayStabilizer
-        if (stabilizer != null) {
-            stabilizer.resetUtterance()
-            stabilizer.resetWindow()
-        }
     }
 
     /** @return false when the overlay window could not be attached. */
@@ -382,8 +382,6 @@ class LiveSubtitleService : Service() {
         mSubtitleSourceLanguage = SubtitlePrefs.getSourceLanguage(this)
         mSessionResolvedSourceCode = null
         mSubtitleContextWindow = SubtitleContextWindow()
-        mDisplayStabilizer = SubtitleDisplayStabilizer()
-        mLastPartialTranslateTimeMs = 0L
         resetTranslationState()
         mTranslationMode = SubtitleTranslationTargets.AUTO != mTranslationTarget
         mTranslator = if (mTranslationMode) OnDeviceSubtitleTranslator() else null
@@ -590,12 +588,14 @@ class LiveSubtitleService : Service() {
     private var mMaxLines = SubtitlePrefs.DEFAULT_MAX_LINES
     private var mDisplayedEndAbs = 0L
 
-    // The presentation hold of the no-translation regime (grill
-    // S1/S4/S5): finals wait out the user's delay in the policy
-    // before they enter mCommitted, and partials never paint.
-    // Recreated per session in setupOverlay with the delay the
-    // settings hold at session start. The translation regime does
-    // not consult it yet — Pieza 2 puts it on the same policy.
+    // The presentation hold (grill S1/S4/S5): finals wait out the
+    // user's delay in the policy before they enter the committed
+    // window, and partials never paint. Recreated per session in
+    // setupOverlay with the delay the settings hold at session
+    // start. Both regimes run on this one policy (Pieza 2): without
+    // translation a cue is ready the moment it closes; with
+    // translation it closes unready and completes when its
+    // translation lands — the original is never shown in its place.
     private var mHoldPolicy = SubtitleHoldPolicy(SubtitlePrefs.AUTO_DELAY_MS)
     private val mHoldDrainRunnable = Runnable { drainHoldPolicy() }
     private var mTranslationMode = false
@@ -605,13 +605,6 @@ class LiveSubtitleService : Service() {
     private var mSessionResolvedSourceCode: String? = null
     private var mTranslator: SubtitleTranslator? = null
     private var mSubtitleContextWindow: SubtitleContextWindow? = null
-    private var mDisplayStabilizer: SubtitleDisplayStabilizer? = null
-    private var mLastTranslatedPartial = ""
-    private var mLastPartialSource = ""
-    private var mLastPartialTranslateTimeMs = 0L
-    private var mPendingPartialSource: String? = null
-    private var mPartialBusy = false
-    private var mTranslationFallbackToOriginal = false
     private val mCaptionBuffer = CaptionSegmentBuffer()
 
     // SRT export of the session: finalized captions only, logged with their
@@ -622,8 +615,6 @@ class LiveSubtitleService : Service() {
     @Volatile
     private var mSrtSessionStartMs = 0L
     private val mTranslationQueue = SubtitleTranslationQueue()
-    private var mUtteranceGeneration = 0
-    private var mLastPartial = ""
     private var mTranslationUnavailableNotified = false
 
     /**
@@ -662,7 +653,6 @@ class LiveSubtitleService : Service() {
                 if (text.isEmpty()) return@postForSession
 
                 if (mTranslationMode) {
-                    mLastPartial = ""
                     onFinalTranslated(text)
                 } else {
                     // The hold (S1/S5): the closed sentence waits
@@ -673,15 +663,11 @@ class LiveSubtitleService : Service() {
                     scheduleHoldDrain()
                 }
             } else {
-                if (mTranslationMode) {
-                    mLastPartial = text
-                    onPartialTranslated(text)
-                    renderTranslatedCaption("")
-                } else {
-                    // Partials never paint in this regime (S1): the
-                    // policy takes them and discards them by design.
-                    mHoldPolicy.onPartial(text, SystemClock.elapsedRealtime())
-                }
+                // Partials never paint in either regime (S1/S3):
+                // the policy takes them and discards them by
+                // design. In translation mode they are not
+                // translated either — only closed sentences are.
+                mHoldPolicy.onPartial(text, SystemClock.elapsedRealtime())
             }
         }
     }
@@ -703,178 +689,68 @@ class LiveSubtitleService : Service() {
      * Publishes every cue the hold releases: each enters the
      * committed window whole and is logged for the session SRT at
      * its publication instant — the commit the record has always
-     * timestamped, now the moment the caption actually lands.
+     * timestamped, now the moment the caption actually lands. In
+     * translation mode the published text is the translation that
+     * completed the cue; the window is the segment buffer the
+     * translated caption renders from.
      */
     private fun drainHoldPolicy() {
         if (!mSessionActive || mOverlayHost == null) return
         val published = mHoldPolicy.dueCues(SystemClock.elapsedRealtime())
         for (text in published) {
-            mCommitted.append(text)
+            if (mTranslationMode) {
+                mCaptionBuffer.add(text, true)
+            } else {
+                mCommitted.append(text)
+            }
             logFinalizedCue(text)
         }
-        if (published.isNotEmpty()) updateDisplay("")
+        if (published.isNotEmpty()) {
+            if (mTranslationMode) renderTranslatedCaption() else updateDisplay("")
+        }
         scheduleHoldDrain()
     }
 
+    /**
+     * A closed sentence in translation mode (Pieza 2; grill
+     * S3/T2/T3). The sentence enters the hold UNREADY and its job
+     * enters the serial translation queue; the drain publishes it
+     * only when the translation lands, inside the same delay
+     * window — the original is never painted in its place, not
+     * even for one frame. What happens on each failure shape is
+     * the design's H1 semantics, kept in [retireTranslation] and
+     * in the queue-full branch below.
+     */
     private fun onFinalTranslated(text: String) {
         if (text.trim().isEmpty()) return
-        mUtteranceGeneration++
-        if (mTranslationFallbackToOriginal ||
-            SubtitleTextMetrics.isPunctuationOnly(text) ||
-            !mTranslationQueue.canEnqueue()
-        ) {
-            commitUntranslated(text)
-            return
-        }
-        val now = System.currentTimeMillis()
+        val closedAtMs = SystemClock.elapsedRealtime()
         resolveSource(text)
-        val sourceCode = mSessionResolvedSourceCode
-        val targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget)
-
-        val contextPrefix = mSubtitleContextWindow!!.effectiveContextPrefix(sourceCode, now)
-        val cached = mSubtitleContextWindow!!.getCached(sourceCode, targetCode, contextPrefix, text)
-
-        if (mTranslationQueue.isEmpty() && !mTranslationQueue.isBusy() &&
-            (cached != null || (mLastPartialSource == text && mLastTranslatedPartial.isNotEmpty()))
-        ) {
-            val translated = cached ?: mLastTranslatedPartial
-            mLastPartialSource = ""
-            mLastTranslatedPartial = ""
-            mPendingPartialSource = null
-            mSubtitleContextWindow!!.recordFinal(text, translated, sourceCode, now)
-            mCaptionBuffer.add(translated, true)
-            logFinalizedCue(translated)
-            mDisplayStabilizer?.resetUtterance()
-            renderTranslatedCaption("")
+        if (SubtitleTextMetrics.isPunctuationOnly(text)) {
+            // Language-neutral symbols (the engine's "…" gap
+            // marker among them): there is nothing to translate,
+            // so the cue enters the hold ready with its own text —
+            // symbols are no language's original prose. It records
+            // as sentence context, as the untranslated commits
+            // always did.
+            mSubtitleContextWindow!!.recordFinal(
+                text, text,
+                mSessionResolvedSourceCode, System.currentTimeMillis(),
+            )
+            mHoldPolicy.onFinal(text, closedAtMs)
+            scheduleHoldDrain()
             return
         }
-
-        mLastPartial = ""
-        mLastPartialSource = ""
-        mPendingPartialSource = null
+        if (!mTranslationQueue.canEnqueue()) {
+            // Design M4: a final whose job cannot enter the serial
+            // queue is a declared failure at close. It never enters
+            // the hold and is never shown; the session record keeps
+            // it with its original text at its close instant
+            // (H1.2), so the SRT has no silent hole.
+            logFinalizedCue(text)
+            return
+        }
+        mHoldPolicy.onFinal(text, closedAtMs, ready = false)
         enqueueTranslation(text)
-        renderTranslatedCaption("")
-    }
-
-    /** Commits a final line as-is: it cannot or does not need to be translated. */
-    private fun commitUntranslated(text: String) {
-        mLastPartialSource = ""
-        mLastTranslatedPartial = ""
-        mPendingPartialSource = null
-        mCaptionBuffer.add(text, true)
-        logFinalizedCue(text)
-        mDisplayStabilizer?.resetUtterance()
-        resolveSource(text)
-        mSubtitleContextWindow!!.recordFinal(
-            text, text,
-            mSessionResolvedSourceCode, System.currentTimeMillis(),
-        )
-        renderTranslatedCaption("")
-    }
-
-    private fun stabilized(text: String): String {
-        val stabilizer = mDisplayStabilizer
-        return if (stabilizer != null) stabilizer.stabilize(text) else text
-    }
-
-    private fun onPartialTranslated(text: String) {
-        if (text.trim().isEmpty()) return
-        if (mTranslationFallbackToOriginal) {
-            mLastTranslatedPartial = text
-            return
-        }
-        if (!SubtitleTextMetrics.hasMeaningfulGrowth(text, mLastPartialSource)) return
-        val now = System.currentTimeMillis()
-        resolveSource(text)
-        val sourceCode = mSessionResolvedSourceCode
-        val targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget)
-        val contextPrefix = mSubtitleContextWindow!!.effectiveContextPrefix(sourceCode, now)
-        val cached = mSubtitleContextWindow!!.getCached(sourceCode, targetCode, contextPrefix, text)
-        if (cached != null) {
-            mLastTranslatedPartial = stabilized(cached)
-            mLastPartialSource = text
-            return
-        }
-        val sinceLast = now - mLastPartialTranslateTimeMs
-        val action = SubtitlePartialPolicy.decide(mPartialBusy, sinceLast)
-        if (action == SubtitlePartialPolicy.Action.WAIT) {
-            mPendingPartialSource = text
-            return
-        }
-        if (action == SubtitlePartialPolicy.Action.DEFER) {
-            mPendingPartialSource = text
-            val pending = text
-            val gen = mTranslationQueue.generation()
-            mMainHandler.postDelayed({
-                if (gen != mTranslationQueue.generation() || mOverlayHost == null) {
-                    return@postDelayed
-                }
-                if (mPendingPartialSource === pending) {
-                    mPendingPartialSource = null
-                    onPartialTranslated(pending)
-
-                    renderTranslatedCaption("")
-                }
-            }, SubtitlePartialPolicy.deferDelayMs(sinceLast))
-            return
-        }
-        triggerPartialTranslation(text, sourceCode, targetCode, contextPrefix, now)
-    }
-
-    private fun triggerPartialTranslation(
-        text: String,
-        sourceCode: String?,
-        targetCode: String?,
-        contextPrefix: String,
-        now: Long,
-    ) {
-        mPartialBusy = true
-        mLastPartialSource = text
-        mLastPartialTranslateTimeMs = now
-        mPendingPartialSource = null
-        val gen = mTranslationQueue.generation()
-        val uttGen = mUtteranceGeneration
-
-        val window = mSubtitleContextWindow
-        val payload = if (window != null) window.buildPayload(text, sourceCode, now) else text
-        mTranslator!!.translate(payload, sourceCode, targetCode, object : SubtitleTranslator.Callback {
-            override fun onSuccess(translated: String?) {
-                mMainHandler.post {
-                    if (gen != mTranslationQueue.generation()) return@post
-                    mPartialBusy = false
-                    if (uttGen != mUtteranceGeneration) {
-                        drainPendingPartial()
-                        return@post
-                    }
-                    mLastTranslatedPartial = stabilized(
-                        extractedTranslation(
-                            translated, sourceCode, targetCode, contextPrefix, text,
-                        ),
-                    )
-                    renderTranslatedCaption("")
-                    drainPendingPartial()
-                }
-            }
-
-            override fun onFailure(error: Throwable) {
-                mMainHandler.post {
-                    if (gen != mTranslationQueue.generation()) return@post
-                    mPartialBusy = false
-                    if (uttGen == mUtteranceGeneration) {
-                        mLastTranslatedPartial = text
-                        renderTranslatedCaption("")
-                    }
-                    drainPendingPartial()
-                }
-            }
-
-            override fun onUnavailable() {
-                mMainHandler.post {
-                    if (gen != mTranslationQueue.generation()) return@post
-                    markTranslationUnavailable()
-                }
-            }
-        })
     }
 
     private fun resolveSource(text: String) {
@@ -903,23 +779,33 @@ class LiveSubtitleService : Service() {
 
         val cached = mSubtitleContextWindow?.getCached(sourceCode, targetCode, contextPrefix, job.text)
         if (cached != null) {
-            mMainHandler.post { applyTranslation(job, cached) }
+            mMainHandler.post { completeTranslation(job, cached) }
             return
         }
         val payload = mSubtitleContextWindow?.buildPayload(job.text, sourceCode, now) ?: job.text
         translator.translate(payload, sourceCode, targetCode, object : SubtitleTranslator.Callback {
+            // The engine may signal unavailability AND failure for
+            // the same job (OnDeviceSubtitleTranslator does both,
+            // in that order): the first terminal signal to land
+            // settles the job and the second is a no-op, so a job
+            // always ends exactly once — completed or retired,
+            // never both, never twice.
+            private var settled = false
+
             override fun onSuccess(translated: String?) {
                 mMainHandler.post {
+                    if (settled) return@post
+                    settled = true
                     if (!mTranslationQueue.isCurrent(job)) {
                         // Stale callback from a dead session: it must
                         // neither apply anything nor release the new
-                        // session's queue lock — finish() only frees the
-                        // lock for the current job.
+                        // session's queue lock — finish() only frees
+                        // the lock for the current job.
                         mTranslationQueue.finish(job)
                         pumpTranslationQueue()
                         return@post
                     }
-                    applyTranslation(
+                    completeTranslation(
                         job, extractedTranslation(
                             translated, sourceCode, targetCode, contextPrefix, job.text,
                         ),
@@ -929,19 +815,27 @@ class LiveSubtitleService : Service() {
 
             override fun onFailure(error: Throwable) {
                 mMainHandler.post {
+                    if (settled) return@post
+                    settled = true
                     if (!mTranslationQueue.isCurrent(job)) {
                         mTranslationQueue.finish(job)
                         pumpTranslationQueue()
                         return@post
                     }
-                    applyTranslation(job, job.text)
+                    retireTranslation(job, unavailable = false)
                 }
             }
 
             override fun onUnavailable() {
                 mMainHandler.post {
-                    if (!mTranslationQueue.isCurrent(job)) return@post
-                    markTranslationUnavailable()
+                    if (settled) return@post
+                    settled = true
+                    if (!mTranslationQueue.isCurrent(job)) {
+                        mTranslationQueue.finish(job)
+                        pumpTranslationQueue()
+                        return@post
+                    }
+                    retireTranslation(job, unavailable = true)
                 }
             }
         })
@@ -966,20 +860,16 @@ class LiveSubtitleService : Service() {
         return extracted
     }
 
-    private fun drainPendingPartial() {
-        val pending = mPendingPartialSource
-        mPendingPartialSource = null
-        if (pending != null) onPartialTranslated(pending)
-    }
-
-    private fun markTranslationUnavailable() {
-        mTranslationFallbackToOriginal = true
-        if (mTranslationUnavailableNotified) return
-        mTranslationUnavailableNotified = true
-        UiNotify.longToast(this, R.string.subs_translation_unavailable)
-    }
-
-    private fun applyTranslation(job: SubtitleTranslationQueue.Job, translated: String) {
+    /**
+     * The translation of the queue's head job has landed (T2): the
+     * oldest held cue completes with the TRANSLATED text — never
+     * the original — and the hold drain publishes it when its
+     * delay expires, or at once if the delay already ran out while
+     * the translation was in flight. The serial queue settles jobs
+     * in close order, so the completing job's cue is always the
+     * oldest one still waiting.
+     */
+    private fun completeTranslation(job: SubtitleTranslationQueue.Job, translated: String) {
         if (!mTranslationQueue.finish(job)) {
             pumpTranslationQueue()
             return
@@ -989,22 +879,55 @@ class LiveSubtitleService : Service() {
             job.text, translated,
             mSessionResolvedSourceCode, System.currentTimeMillis(),
         )
-        mLastPartialSource = ""
-        mLastTranslatedPartial = ""
-        mPendingPartialSource = null
-        mCaptionBuffer.add(translated, true)
-        logFinalizedCue(translated)
-        mDisplayStabilizer?.resetUtterance()
-        renderTranslatedCaption("")
+        mHoldPolicy.completeOldestPending(translated)
+        scheduleHoldDrain()
         pumpTranslationQueue()
     }
 
-    private fun renderTranslatedCaption(partial: String) {
+    /**
+     * A declared engine failure (design H1.2): the job's cue
+     * retires from the display unpublished — the previous subtitle
+     * simply stays (S4) — and the session record keeps the cue
+     * with its original text and its time, so the SRT carries no
+     * silent hole. The original lives in the record only; it is
+     * never shown in place of a translation (S3/T3). The session
+     * itself continues: the next cue's job is already queued, and
+     * an engine that stays down retires each later cue the same
+     * way, in close order.
+     */
+    private fun retireTranslation(job: SubtitleTranslationQueue.Job, unavailable: Boolean) {
+        if (!mTranslationQueue.finish(job)) {
+            pumpTranslationQueue()
+            return
+        }
+        if (unavailable) markTranslationUnavailable()
+        val original = mHoldPolicy.retireOldestPending()
+        if (original != null) logFinalizedCue(original)
+        scheduleHoldDrain()
+        pumpTranslationQueue()
+    }
+
+    /**
+     * The engine has declared itself unavailable for a job: the
+     * user is told once. The session does NOT fall back to the
+     * original text (the pre-Pieza-2 behaviour the grill
+     * reversed): affected cues retire through [retireTranslation]
+     * and later finals keep entering the hold and the queue.
+     */
+    private fun markTranslationUnavailable() {
+        if (mTranslationUnavailableNotified) return
+        mTranslationUnavailableNotified = true
+        UiNotify.longToast(this, R.string.subs_translation_unavailable)
+    }
+
+    private fun renderTranslatedCaption() {
         if (mOverlayHost == null) return
         val measurer = mCaptionMeasurer ?: return
-        val tail = if (partial.isEmpty()) mLastTranslatedPartial else partial
+        // The tail is always empty in the hold regime: nothing
+        // unfinal — and nothing untranslated — is ever painted
+        // behind the committed window.
         val (state, newStart) = SubtitleCaptionAdapter.translatedState(
-            mCaptionBuffer.text(), tail, mCaptionBuffer.windowStart(), mMaxLines, measurer,
+            mCaptionBuffer.text(), "", mCaptionBuffer.windowStart(), mMaxLines, measurer,
         )
         mCaptionBuffer.setWindowStart(newStart)
         pushCaption(state)
