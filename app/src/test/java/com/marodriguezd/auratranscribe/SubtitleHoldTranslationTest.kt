@@ -75,13 +75,12 @@ class SubtitleHoldTranslationTest {
         policy.onFinal("Uno original.", closedAtMs = 0L, ready = false)
         policy.onFinal("Dos original.", closedAtMs = 100L, ready = false)
         assertTrue(policy.completeOldestPending("One translated."))
-        // The second cue is still unready: nothing publishes yet.
-        assertTrue(policy.dueCues(60_000L).isEmpty())
+        // The completed head publishes at once — its delay expired
+        // while its translation was in flight; the second cue
+        // stays held, unpublished, behind it.
+        assertEquals(listOf("One translated."), policy.dueCues(60_000L))
         assertTrue(policy.completeOldestPending("Two translated."))
-        assertEquals(
-            listOf("One translated.", "Two translated."),
-            policy.dueCues(60_000L),
-        )
+        assertEquals(listOf("Two translated."), policy.dueCues(60_000L))
     }
 
     @Test
