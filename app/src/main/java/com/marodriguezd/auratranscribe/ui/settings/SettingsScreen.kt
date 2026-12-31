@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import com.marodriguezd.auratranscribe.BuildConfig
 import com.marodriguezd.auratranscribe.DeviceMemoryPolicy
 import com.marodriguezd.auratranscribe.LocalePrefs
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.SubtitleDelayMode
 import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
@@ -104,6 +106,7 @@ data class SettingsState(
     val autoStop: Boolean = false,
     val dictationCleanup: Boolean = true,
     val subtitleLines: Int = 2,
+    val subtitleDelay: SubtitleDelayMode = SubtitleDelayMode.AUTO,
 )
 
 private enum class SettingsPicker { THEME, LANGUAGE, IDLE_UNLOAD }
@@ -133,6 +136,13 @@ private val SUBTITLE_LINE_OPTIONS: List<Pair<Int, Int>> = listOf(
     2 to R.string.subtitle_lines_2,
     4 to R.string.subtitle_lines_4,
     0 to R.string.subtitle_lines_all,
+)
+
+private val SUBTITLE_DELAY_OPTIONS: List<Pair<SubtitleDelayMode, Int>> = listOf(
+    SubtitleDelayMode.AUTO to R.string.subtitle_delay_auto,
+    SubtitleDelayMode.SHORT to R.string.subtitle_delay_short,
+    SubtitleDelayMode.MEDIUM to R.string.subtitle_delay_medium,
+    SubtitleDelayMode.LONG to R.string.subtitle_delay_long,
 )
 
 // The Settings destination in the visual phase's decided grammar
@@ -179,6 +189,7 @@ fun SettingsScreen(
     onAutoStopChange: (Boolean) -> Unit,
     onCleanupChange: (Boolean) -> Unit,
     onSubtitleLinesChange: (Int) -> Unit,
+    onSubtitleDelayChange: (SubtitleDelayMode) -> Unit = {},
     onBackupExportClick: () -> Unit,
     onBackupImportClick: () -> Unit,
     onAboutClick: () -> Unit,
@@ -559,6 +570,42 @@ fun SettingsScreen(
                                 RadioButton(
                                     selected = state.subtitleLines == lines,
                                     onClick = { onSubtitleLinesChange(lines) },
+                                    colors = RadioButtonDefaults.colors(
+                                        unselectedColor =
+                                            MaterialTheme.colorScheme.outline,
+                                    ),
+                                )
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text(
+                        text = stringResource(R.string.setting_subtitle_delay),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.setting_subtitle_delay_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                    )
+                    FlowRow {
+                        for ((mode, labelRes) in SUBTITLE_DELAY_OPTIONS) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onSubtitleDelayChange(mode) }
+                                    .padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = state.subtitleDelay == mode,
+                                    onClick = { onSubtitleDelayChange(mode) },
                                     colors = RadioButtonDefaults.colors(
                                         unselectedColor =
                                             MaterialTheme.colorScheme.outline,

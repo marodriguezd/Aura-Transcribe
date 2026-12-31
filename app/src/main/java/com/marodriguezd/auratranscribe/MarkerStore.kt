@@ -83,6 +83,7 @@ object MarkerStore {
     // Subtitle, overlay, appearance and history files.
     const val SUBTITLE_TRANSLATION_TARGET = "subtitle_translation_target"
     const val SUBTITLE_SOURCE_LANGUAGE = "subtitle_source_language"
+    const val SUBTITLE_DELAY = "subtitle_delay"
     const val SUBTITLE_LINES = "subtitle_lines"
     const val SUBTITLE_OVERLAY_Y = "subtitle_overlay_y"
     const val FLOATING_BUBBLE_POS = "floating_bubble_pos"
@@ -135,6 +136,7 @@ object MarkerStore {
         PP_API_KEY_MIGRATED,
         SUBTITLE_TRANSLATION_TARGET,
         SUBTITLE_SOURCE_LANGUAGE,
+        SUBTITLE_DELAY,
         SUBTITLE_LINES,
         SUBTITLE_OVERLAY_Y,
         FLOATING_BUBBLE_POS,

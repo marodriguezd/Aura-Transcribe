@@ -46,6 +46,12 @@
     <string name="subtitle_lines_2">2 行</string>
     <string name="subtitle_lines_4">4 行</string>
     <string name="subtitle_lines_all">全部</string>
+    <string name="setting_subtitle_delay">字幕延迟</string>
+    <string name="setting_subtitle_delay_desc">每句完整的话会在此延迟后整句显示，而不是在说话时逐词出现</string>
+    <string name="subtitle_delay_auto">自动</string>
+    <string name="subtitle_delay_short">短</string>
+    <string name="subtitle_delay_medium">中</string>
+    <string name="subtitle_delay_long">长</string>
 
     <string name="setting_subtitle_source_language">音频语言</string>
     <string name="setting_subtitle_source_language_desc">音频中说话的语言。“自动”会按片段检测。固定语言有助于识别简短或含糊的片段。</string>
