@@ -65,6 +65,7 @@
     <string name="live_subs_desc">Choisissez la langue des sous-titres, puis lancez le sous-titrage de l\'audio de votre appareil.</string>
     <string name="subtitle_translation_saved">Traduction des sous-titres enregistrée</string>
     <string name="subs_translation_unavailable">La traduction des sous-titres n\'est pas disponible sur cet appareil ; la langue d\'origine s\'affiche.</string>
+    <string name="subs_other_language_notice">Une autre langue est détectée ; les sous-titres resteront dans la langue de la session.</string>
     <string name="subtitle_translation_downloading">Téléchargement du modèle de traduction…</string>
     <string name="subtitle_translation_ready">Modèle de traduction prêt</string>
     <string name="subtitle_translation_download_failed">Impossible de télécharger le modèle de traduction ; les sous-titres restent dans la langue d\'origine</string>
