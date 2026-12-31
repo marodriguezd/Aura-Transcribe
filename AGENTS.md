@@ -694,6 +694,16 @@ device-verified — **discipline only** at that layer.
 - **MediaProjection order (Android 14+) is mandatory:** consent intent →
   `startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)` →
   `getMediaProjection()`. Any setup failure stops the service.
+- **The start flow is model-gated** (`SubtitleModelGate`, Pieza 5):
+  before the consent, the start screen evaluates the installed
+  models and the `active_model` marker, and any state but
+  Nemotron-installed-and-active is explained and resolved inside
+  the flow — download the Nemotron, activate it (offered with its
+  consequence declared: it becomes the dictation model too), or
+  continue in batch on the active model with that regime declared
+  before starting. Presence is judged by exact catalog size, the
+  packs' rule (§9). Nothing starts in silence on a missing or
+  inactive streaming model.
 - Translation is optional and on-device (ML Kit): it reads the
   `subtitle_translation_target` marker (never `model_translate`) and runs
   through the `SubtitleTranslator` interface with a serial FIFO queue and
@@ -721,6 +731,7 @@ device-verified — **discipline only** at that layer.
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
 `OnDeviceSubtitleTranslatorTest`, `SubtitleHoldPolicyTest`,
 `SubtitleHoldTranslationTest`, `SubtitleSessionSourcePolicyTest`,
+`SubtitleModelGateTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 

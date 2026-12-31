@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.SubtitleModelGate
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
@@ -66,6 +67,24 @@ data class LiveSubtitleState(
     val targetLabels: List<String> = emptyList(),
     val targetIndex: Int = 0,
     val srtAvailable: Boolean = false,
+    val modelGate: SubtitleGateUi? = null,
+)
+
+/**
+ * The model gate's dialog face (Pieza 5): the evaluated
+ * [SubtitleModelGate.State], the Nemotron's display name and its
+ * name-and-size label, and the active model's display name (the
+ * batch fallback the dialog declares), all resolved by the activity
+ * so the screen only renders. [downloading] is the in-flight face:
+ * a gate download the flow is waiting on, whose progress and cancel
+ * live in the download notification.
+ */
+data class SubtitleGateUi(
+    val gateState: SubtitleModelGate.State,
+    val modelName: String,
+    val modelLabel: String,
+    val activeModelName: String,
+    val downloading: Boolean = false,
 )
 
 /** Which of the screen's two language pickers is open, if any. */
@@ -90,6 +109,11 @@ fun LiveSubtitleScreen(
     onAdvancedClick: () -> Unit,
     onCopyAllowCommand: () -> Unit,
     onAdvancedDismiss: () -> Unit,
+    onGateDownloadAndActivate: () -> Unit,
+    onGateDownloadOnly: () -> Unit,
+    onGateActivate: () -> Unit,
+    onGateContinueBatch: () -> Unit,
+    onGateDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var picker by remember { mutableStateOf<SubtitlePicker?>(null) }
@@ -215,6 +239,17 @@ fun LiveSubtitleScreen(
             onDismiss = onAdvancedDismiss,
         )
     }
+    val gate = state.modelGate
+    if (gate != null) {
+        ModelGateDialog(
+            gate = gate,
+            onDownloadAndActivate = onGateDownloadAndActivate,
+            onDownloadOnly = onGateDownloadOnly,
+            onActivate = onGateActivate,
+            onContinueBatch = onGateContinueBatch,
+            onDismiss = onGateDismiss,
+        )
+    }
 }
 
 /** The old spinner's face: the selected label and the drop-down arrow
@@ -291,6 +326,139 @@ private fun PickerDialog(
         dismissButton = {
             AuraTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+// The model gate's dialog (Pieza 5): the house dialog carrying the
+// gate state's explanation and exactly the offers the policy lists
+// for it — the recommended action as the primary button, the
+// alternative stacked under it in the body (the dialog's button row
+// holds only the cancel), and every regime declared in the body
+// before its tap: activation names its dictation consequence, the
+// batch continuation names the model it would run on. While a gate
+// download is in flight the dialog shows its progress face: the
+// download itself lives in its notification, and Hide only detaches
+// this flow from it — the download is never silently cancelled.
+@Composable
+private fun ModelGateDialog(
+    gate: SubtitleGateUi,
+    onDownloadAndActivate: () -> Unit,
+    onDownloadOnly: () -> Unit,
+    onActivate: () -> Unit,
+    onContinueBatch: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val titleRes = when (gate.gateState) {
+        SubtitleModelGate.State.NO_MODEL -> R.string.subs_gate_no_model_title
+        SubtitleModelGate.State.NEMOTRON_MISSING -> R.string.subs_gate_missing_title
+        SubtitleModelGate.State.NEMOTRON_INACTIVE_WITH_BATCH,
+        SubtitleModelGate.State.NEMOTRON_INACTIVE_NO_BATCH ->
+            R.string.subs_gate_inactive_title
+        SubtitleModelGate.State.READY -> R.string.subs_gate_no_model_title
+    }
+    AuraDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = {
+            Column {
+                if (gate.downloading) {
+                    Text(
+                        stringResource(
+                            R.string.subs_gate_downloading_body, gate.modelName
+                        )
+                    )
+                } else {
+                    Text(
+                        when (gate.gateState) {
+                            SubtitleModelGate.State.NO_MODEL -> stringResource(
+                                R.string.subs_gate_no_model_body, gate.modelLabel
+                            )
+                            SubtitleModelGate.State.NEMOTRON_MISSING -> stringResource(
+                                R.string.subs_gate_missing_body,
+                                gate.activeModelName,
+                                gate.modelLabel,
+                            )
+                            SubtitleModelGate.State.NEMOTRON_INACTIVE_WITH_BATCH ->
+                                stringResource(
+                                    R.string.subs_gate_inactive_body,
+                                    gate.modelName,
+                                    gate.activeModelName,
+                                )
+                            SubtitleModelGate.State.NEMOTRON_INACTIVE_NO_BATCH ->
+                                stringResource(
+                                    R.string.subs_gate_inactive_no_batch_body,
+                                    gate.modelName,
+                                )
+                            SubtitleModelGate.State.READY -> ""
+                        }
+                    )
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (offer in SubtitleModelGate.offers(gate.gateState)) {
+                            when (offer) {
+                                SubtitleModelGate.Offer.DOWNLOAD_AND_ACTIVATE ->
+                                    AuraButton(
+                                        onClick = onDownloadAndActivate,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                R.string.subs_gate_download_activate
+                                            )
+                                        )
+                                    }
+                                SubtitleModelGate.Offer.ACTIVATE ->
+                                    AuraButton(
+                                        onClick = onActivate,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(stringResource(R.string.subs_gate_activate))
+                                    }
+                                SubtitleModelGate.Offer.DOWNLOAD_ONLY ->
+                                    AuraSecondaryButton(
+                                        onClick = onDownloadOnly,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                R.string.subs_gate_download_only
+                                            )
+                                        )
+                                    }
+                                SubtitleModelGate.Offer.CONTINUE_IN_BATCH ->
+                                    AuraSecondaryButton(
+                                        onClick = onContinueBatch,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                R.string.subs_gate_continue_batch
+                                            )
+                                        )
+                                    }
+                                SubtitleModelGate.Offer.START_NOW -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(
+                    stringResource(
+                        if (gate.downloading) {
+                            R.string.subs_gate_hide
+                        } else {
+                            android.R.string.cancel
+                        }
+                    )
+                )
             }
         },
     )
@@ -425,5 +593,10 @@ private fun LiveSubtitleScreenPreviewContent() {
         onAdvancedClick = {},
         onCopyAllowCommand = {},
         onAdvancedDismiss = {},
+        onGateDownloadAndActivate = {},
+        onGateDownloadOnly = {},
+        onGateActivate = {},
+        onGateContinueBatch = {},
+        onGateDismiss = {},
     )
 }
