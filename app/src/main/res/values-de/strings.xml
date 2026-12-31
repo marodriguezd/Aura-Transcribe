@@ -66,6 +66,8 @@
     <string name="subtitle_translation_saved">Untertitel-Übersetzung gespeichert</string>
     <string name="subs_translation_unavailable">Die Untertitel-Übersetzung ist auf diesem Gerät nicht verfügbar; die Untertitel werden nicht übersetzt.</string>
     <string name="subs_other_language_notice">Eine andere Sprache wird erkannt; die Untertitel bleiben in der Sprache der Sitzung.</string>
+    <string name="subs_via_english">Übersetzung über Englisch</string>
+    <string name="subtitle_language_zh_simplified">Chinesisch (vereinfacht)</string>
     <string name="subs_gate_no_model_title">Ein Sprachmodell wird benötigt</string>
     <string name="subs_gate_no_model_body">Live-Untertitel erkennen Sprache auf diesem Gerät, und es ist noch kein Sprachmodell installiert. Laden Sie %1$s herunter: Es untertitelt, während die Wörter gesprochen werden, und die Übersetzung läuft weiter über ML Kit.</string>
     <string name="subs_gate_missing_title">Das Streaming-Modell fehlt</string>

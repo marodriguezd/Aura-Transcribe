@@ -66,6 +66,8 @@
     <string name="subtitle_translation_saved">Traduction des sous-titres enregistrée</string>
     <string name="subs_translation_unavailable">La traduction des sous-titres n\'est pas disponible sur cet appareil ; les sous-titres ne seront pas traduits.</string>
     <string name="subs_other_language_notice">Une autre langue est détectée ; les sous-titres resteront dans la langue de la session.</string>
+    <string name="subs_via_english">Traduction via l\'anglais</string>
+    <string name="subtitle_language_zh_simplified">Chinois (simplifié)</string>
     <string name="subs_gate_no_model_title">Un modèle vocal est nécessaire</string>
     <string name="subs_gate_no_model_body">Les sous-titres en direct reconnaissent la parole sur cet appareil, et aucun modèle vocal n\'est encore installé. Téléchargez %1$s : il sous-titre pendant que les mots sont prononcés, et la traduction continue de passer par ML Kit.</string>
     <string name="subs_gate_missing_title">Le modèle de streaming est absent</string>

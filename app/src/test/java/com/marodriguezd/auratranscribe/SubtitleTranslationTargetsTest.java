@@ -27,9 +27,15 @@ public class SubtitleTranslationTargetsTest {
         for (String tag : SubtitleTranslationTargets.SOURCE_TAGS) {
             assertTrue(tag, SubtitleTranslationTargets.isValidSource(tag));
         }
-        for (String invalid : new String[]{null, "", "xx-XX", "zh-CN"}) {
+        for (String invalid : new String[]{null, "", "xx-XX", "fr-CA"}) {
             assertFalse(String.valueOf(invalid), SubtitleTranslationTargets.isValid(invalid));
         }
+        // Pieza 6a: Chinese (Simplified), Japanese and Korean are
+        // offered as targets too — the Red Note case (zh→es) needs
+        // Chinese on both sides of the pair.
+        assertTrue(SubtitleTranslationTargets.isValid("zh-CN"));
+        assertTrue(SubtitleTranslationTargets.isValid("ja-JP"));
+        assertTrue(SubtitleTranslationTargets.isValid("ko-KR"));
         assertTrue(SubtitleTranslationTargets.isValidSource("ja-JP"));
         assertFalse(SubtitleTranslationTargets.isValidSource("xx-XX"));
     }
@@ -43,6 +49,16 @@ public class SubtitleTranslationTargetsTest {
         }
         assertNull(SubtitleTranslationTargets.languageCode("xx-XX"));
         assertNull(SubtitleTranslationTargets.languageCode(null));
+    }
+
+    @Test
+    public void languageCodesCoverThePivotTargets() {
+        // Pieza 6a: the codes the engine serves for the new targets
+        // are the ones the translator's supported set already knows.
+        for (String tag : new String[]{"zh-CN", "ja-JP", "ko-KR"}) {
+            assertEquals(tag, SubtitleTranslationTargets.primaryTag(tag),
+                    SubtitleTranslationTargets.languageCode(tag));
+        }
     }
 
     @Test

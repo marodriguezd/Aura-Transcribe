@@ -24,6 +24,15 @@ import java.util.HashSet
  * the session generation) lives in this class against the [Backend]
  * seam, so the whole flow is JVM-testable with a fake backend;
  * [MlKitTranslationBackend] is the production ML Kit wiring.
+ *
+ * A pair the engine declares unservable is bridged through English
+ * (Pieza 6a; grill T5) under [SubtitlePivotPolicy]: the direct
+ * attempt's declared failure reroutes the same request through the
+ * two bridge legs, and a pair already latched failed goes straight
+ * to them. The bridge is never silent — the registered
+ * [PivotListener] hears about every bridged request — and a
+ * declared failure of either leg is the request's declared failure,
+ * exactly as a direct failure is.
  */
 class OnDeviceSubtitleTranslator internal constructor(
     private val mBackend: Backend
@@ -81,6 +90,50 @@ class OnDeviceSubtitleTranslator internal constructor(
         fun onDownloadFailed(error: Throwable?)
     }
 
+    /** Told when a translation takes the English bridge (Pieza 6a). */
+    fun interface PivotListener {
+        fun onPivotUsed(sourceCode: String, targetCode: String)
+    }
+
+    private var mPivotListener: PivotListener? = null
+
+    /** Registers the pivot observer (the subtitle service's strip line). */
+    fun setPivotListener(listener: PivotListener?) {
+        mPivotListener = listener
+    }
+
+    /**
+     * Collapses one direct attempt's signals into a single settled
+     * outcome. Every failure path of a direct attempt signals
+     * unavailability first and failure second, in the same call;
+     * the attempt settles only when the failure lands, so a routing
+     * decision made on that failure never leaks a premature
+     * unavailability to the caller.
+     */
+    private class AttemptCallback(
+        private val onSuccess: (String?) -> Unit,
+        private val onFailure: (Throwable, Boolean) -> Unit
+    ) : SubtitleTranslator.Callback {
+        private var mSignalledUnavailable = false
+        private var mSettled = false
+
+        override fun onSuccess(translatedText: String?) {
+            if (mSettled) return
+            mSettled = true
+            onSuccess(translatedText)
+        }
+
+        override fun onUnavailable() {
+            mSignalledUnavailable = true
+        }
+
+        override fun onFailure(error: Throwable) {
+            if (mSettled) return
+            mSettled = true
+            onFailure(error, mSignalledUnavailable)
+        }
+    }
+
     /** Callers waiting on one pair's in-flight pack download. */
     private class DownloadWaiters {
         val ready: MutableList<Runnable> = ArrayList()
@@ -119,6 +172,117 @@ class OnDeviceSubtitleTranslator internal constructor(
     }
 
     override fun translate(
+        sourceText: String?,
+        sourceLanguage: String?,
+        targetLanguage: String?,
+        callback: SubtitleTranslator.Callback
+    ) {
+        // A pair the engine already declared unservable this session
+        // goes straight to its bridge legs when it has them: the
+        // direct attempt would only re-report the latched failure.
+        if (!sourceText.isNullOrEmpty() && sourceLanguage != null &&
+            targetLanguage != null && sourceLanguage != targetLanguage &&
+            pivotRoute(sourceLanguage, targetLanguage) ==
+            SubtitlePivotPolicy.Route.PIVOT &&
+            synchronized(this) {
+                mFailed.contains(pairKey(sourceLanguage, targetLanguage))
+            }
+        ) {
+            translateViaPivot(sourceText, sourceLanguage, targetLanguage, callback)
+            return
+        }
+        translateDirect(
+            sourceText, sourceLanguage, targetLanguage,
+            AttemptCallback(
+                onSuccess = { translated -> callback.onSuccess(translated) },
+                onFailure = { error, signalledUnavailable ->
+                    if (sourceText != null && sourceLanguage != null &&
+                        targetLanguage != null &&
+                        pivotRoute(sourceLanguage, targetLanguage) ==
+                        SubtitlePivotPolicy.Route.PIVOT
+                    ) {
+                        translateViaPivot(
+                            sourceText, sourceLanguage, targetLanguage, callback
+                        )
+                    } else {
+                        signalFailure(callback, error, signalledUnavailable)
+                    }
+                }
+            )
+        )
+    }
+
+    /** The route a pair takes once its direct route is declared
+     *  unservable: the bridge, when the engine is up, both codes are
+     *  ones it can serve and [SubtitlePivotPolicy] allows the pair;
+     *  direct — to fail declared — otherwise. */
+    private fun pivotRoute(
+        sourceCode: String?,
+        targetCode: String?
+    ): SubtitlePivotPolicy.Route {
+        if (!mBackend.isAvailable()) return SubtitlePivotPolicy.Route.DIRECT
+        if (!isSupportedCode(sourceCode) || !isSupportedCode(targetCode)) {
+            return SubtitlePivotPolicy.Route.DIRECT
+        }
+        return SubtitlePivotPolicy.route(sourceCode, targetCode, directServable = false)
+    }
+
+    private fun signalFailure(
+        callback: SubtitleTranslator.Callback,
+        error: Throwable,
+        signalledUnavailable: Boolean
+    ) {
+        if (signalledUnavailable) callback.onUnavailable()
+        callback.onFailure(error)
+    }
+
+    /**
+     * Runs a bridged translation (Pieza 6a): source → English →
+     * target as two direct attempts in sequence. The request stays
+     * ONE request for the caller — it completes with the final
+     * leg's text, and a declared failure of either leg is the
+     * request's declared failure (the service retires its cue
+     * unpublished, its original kept in the session record — the
+     * design's H1 rule, unchanged). A leg whose pair is still
+     * downloading simply holds the request, as a direct attempt
+     * does: no grace is consumed, because nothing here times out.
+     */
+    private fun translateViaPivot(
+        sourceText: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+        callback: SubtitleTranslator.Callback
+    ) {
+        mPivotListener?.onPivotUsed(sourceLanguage, targetLanguage)
+        val legs = SubtitlePivotPolicy.legs(
+            sourceLanguage, targetLanguage, SubtitlePivotPolicy.Route.PIVOT
+        )
+        val first = legs[0]
+        val second = legs[1]
+        translateDirect(
+            sourceText, first.first, first.second,
+            AttemptCallback(
+                onSuccess = { intermediate ->
+                    translateDirect(
+                        intermediate, second.first, second.second,
+                        AttemptCallback(
+                            onSuccess = { translated ->
+                                callback.onSuccess(translated)
+                            },
+                            onFailure = { error, signalledUnavailable ->
+                                signalFailure(callback, error, signalledUnavailable)
+                            }
+                        )
+                    )
+                },
+                onFailure = { error, signalledUnavailable ->
+                    signalFailure(callback, error, signalledUnavailable)
+                }
+            )
+        )
+    }
+
+    private fun translateDirect(
         sourceText: String?,
         sourceLanguage: String?,
         targetLanguage: String?,

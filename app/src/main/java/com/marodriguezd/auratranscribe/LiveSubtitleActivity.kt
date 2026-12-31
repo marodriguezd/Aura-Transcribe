@@ -231,11 +231,17 @@ class LiveSubtitleActivity : AppCompatActivity() {
     }
 
     /** The old spinners' labels: the localised "automatic" entry, then
-     *  each tag's display name with the tag itself in parentheses. */
+     *  each tag's display name with the tag itself in parentheses.
+     *  Chinese is the one explicit label: the tag is zh-CN (Simplified),
+     *  while the platform's locale data names plain "zh" as
+     *  Traditional — the entry says Simplified, which is what the
+     *  tag and the engine both serve (Pieza 6a). */
     private fun languageLabels(tags: List<String>, autoRes: Int): List<String> =
         tags.map { tag ->
             if (SubtitleTranslationTargets.AUTO == tag) {
                 getString(autoRes)
+            } else if (tag == "zh-CN") {
+                getString(R.string.subtitle_language_zh_simplified) + " (" + tag + ")"
             } else {
                 Locale.forLanguageTag(tag).displayName + " (" + tag + ")"
             }
