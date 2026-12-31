@@ -690,6 +690,9 @@
     <string name="home_history_fix_save">保存</string>
     <string name="home_history_failed">转写失败</string>
     <string name="home_history_hide_raw">隐藏精修前的文本</string>
+    <string name="home_history_show_session">显示完整会话</string>
+    <string name="home_history_hide_session">隐藏完整会话</string>
+    <string name="home_history_export_subtitles">导出字幕 (.srt)</string>
     <string name="home_history_today">今天</string>
     <string name="home_history_yesterday">昨天</string>
     <string name="settings_tab_appearance">外观</string>

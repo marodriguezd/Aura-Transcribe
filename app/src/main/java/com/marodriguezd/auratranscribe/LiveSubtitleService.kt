@@ -264,9 +264,13 @@ class LiveSubtitleService : Service() {
 
     /**
      * Renders the finished session's SRT log to the store file the subtitle
-     * screen offers to save. Runs on session stop; a no-op when the session
-     * produced no finalized captions (including the start-failure paths that
-     * also pass through stopSubtitleSession). The write itself is handed to
+     * screen offers to save, and records the session in the history
+     * (piece 4, S6): the sidecar written by [SubtitleSessionStore] is the
+     * complete, authorized session and the history entry its face in the
+     * list, while the store file stays as a cache of the most recent
+     * session. Runs on session stop; a no-op when the session produced no
+     * finalized captions (including the start-failure paths that also pass
+     * through stopSubtitleSession). The writes themselves are handed to
      * a short-lived thread so stopping never blocks on disk.
      */
     private fun flushSrtSession() {
@@ -277,16 +281,22 @@ class LiveSubtitleService : Service() {
             return
         }
         val endMs = SystemClock.elapsedRealtime() - start
-        val srt = SrtFormatter.format(mSrtLog.buildCues(endMs))
+        val cues = mSrtLog.buildCues(endMs)
         mSrtLog.clear()
+        val srt = SrtFormatter.format(cues)
         if (srt.isEmpty()) return
         val target = SubtitleSrtStore.file(this)
+        val sessionFilesDir = filesDir
+        val nowMillis = System.currentTimeMillis()
         // One lane for every session's write (B2): two sessions
         // ending back to back used to race two truncating writers
         // on the same file, and the older session could win. On a
         // single-thread executor the writes land in call order, so
         // the newest session's file is the one that stays.
         SRT_SAVE_EXECUTOR.execute {
+            SubtitleSessionStore.recordSession(
+                sessionFilesDir, nowMillis, endMs, cues
+            )
             try {
                 val out: OutputStream = FileOutputStream(target, false)
                 out.use { it.write(srt.toByteArray(StandardCharsets.UTF_8)) }

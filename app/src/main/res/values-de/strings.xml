@@ -669,6 +669,9 @@
     <string name="home_history_fix_save">Speichern</string>
     <string name="home_history_failed">Transkription fehlgeschlagen</string>
     <string name="home_history_hide_raw">Text vor der Verfeinerung ausblenden</string>
+    <string name="home_history_show_session">Gesamte Sitzung anzeigen</string>
+    <string name="home_history_hide_session">Gesamte Sitzung ausblenden</string>
+    <string name="home_history_export_subtitles">Untertitel exportieren (.srt)</string>
     <string name="home_history_today">Heute</string>
     <string name="home_history_yesterday">Gestern</string>
     <string name="settings_tab_appearance">Erscheinungsbild</string>

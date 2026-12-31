@@ -389,6 +389,14 @@ class MainActivity : AppCompatActivity() {
      *  search-filtered view of it (feat/history-complete). */
     private var historyEntries: List<DictationHistory.Entry> by mutableStateOf(ArrayList())
 
+    /** The stored subtitle sessions behind the history's subtitle
+     *  entries, by entry timestamp (piece 4, S6): an entry present
+     *  here has its sidecar on disk, so its card can expand to the
+     *  full text and export the session's .srt; an entry absent
+     *  here behaves as a plain dictation. */
+    private var subtitleSessions: Map<Long, SubtitleSessionStore.Session> by
+        mutableStateOf(emptyMap())
+
     // Bottom navigation, Style destination (feat/bottom-nav): the style
     // section moved here from PostProcessSettingsActivity so the Style
     // destination owns it. The post-processing screen keeps provider, API
@@ -1528,7 +1536,9 @@ class MainActivity : AppCompatActivity() {
                         },
                         onCopyEntry = { copyDictation(it.text) },
                         onDeleteEntry = { deleteHistoryEntry(it) },
-                        onClearHistory = { clearHistory() }
+                        onClearHistory = { clearHistory() },
+                        subtitleSessions = subtitleSessions,
+                        onExportSubtitleSession = { exportSubtitleSession(it) }
                     )
                 }
             }
@@ -1885,19 +1895,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Loads the history off the UI thread; the file is small but disk I/O
-     *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
+     *  never belongs on the main thread (StrictMode, AGENTS.md §7). The
+     *  load also sweeps orphaned subtitle-session sidecars against the
+     *  live entries and reads the surviving sessions (piece 4, S6). */
     private fun refreshHistory() {
         val generation = historyGeneration.incrementAndGet()
         Thread({
-            val entries = DictationHistory.load(filesDir)
+            val loaded = loadHistoryAndSessions()
             runOnUiThread {
-                if (generation == historyGeneration.get()) renderHistory(entries)
+                if (generation == historyGeneration.get()) {
+                    renderHistory(loaded.first, loaded.second)
+                }
             }
         }, "dictation-history-load").start()
     }
 
-    private fun renderHistory(entries: List<DictationHistory.Entry>?) {
+    /**
+     * The history load with its sidecar housekeeping, on a background
+     * thread: entries first, then the self-healing sweep (a sidecar
+     * whose entry was deleted or evicted is removed), then the
+     * surviving sessions read for the home cards.
+     */
+    private fun loadHistoryAndSessions():
+        Pair<List<DictationHistory.Entry>, Map<Long, SubtitleSessionStore.Session>> {
+        val entries = DictationHistory.load(filesDir)
+        val liveSubtitleTimestamps = ArrayList<Long>()
+        for (entry in entries) {
+            if (entry.surface == DictationHistory.SURFACE_SUBTITLES) {
+                liveSubtitleTimestamps.add(entry.timestampMillis)
+            }
+        }
+        SubtitleSessionStore.sweepOrphans(filesDir, liveSubtitleTimestamps)
+        val sessions = HashMap<Long, SubtitleSessionStore.Session>()
+        for (entry in entries) {
+            if (entry.surface != DictationHistory.SURFACE_SUBTITLES) continue
+            val session = SubtitleSessionStore.read(filesDir, entry.timestampMillis)
+            if (session != null) sessions[entry.timestampMillis] = session
+        }
+        return Pair(entries, sessions)
+    }
+
+    private fun renderHistory(
+        entries: List<DictationHistory.Entry>?,
+        sessions: Map<Long, SubtitleSessionStore.Session>? = null
+    ) {
         historyEntries = entries ?: ArrayList()
+        if (sessions != null) subtitleSessions = sessions
     }
 
     private fun historyDayLabel(timestampMillis: Long, nowMillis: Long): String {
@@ -1917,11 +1960,38 @@ class MainActivity : AppCompatActivity() {
         val generation = historyGeneration.incrementAndGet()
         Thread({
             DictationHistory.deleteEntry(filesDir, entry)
-            val entries = DictationHistory.load(filesDir)
+            val loaded = loadHistoryAndSessions()
             runOnUiThread {
-                if (generation == historyGeneration.get()) renderHistory(entries)
+                if (generation == historyGeneration.get()) {
+                    renderHistory(loaded.first, loaded.second)
+                }
             }
         }, "dictation-history-delete").start()
+    }
+
+    /**
+     * Shares one stored subtitle session as .srt text (piece 4, S6),
+     * the file surface's share shape: the cues come from the session
+     * sidecar loaded with the history, so no disk I/O happens here.
+     */
+    private fun exportSubtitleSession(entry: DictationHistory.Entry) {
+        val session = subtitleSessions[entry.timestampMillis] ?: return
+        val srt = SrtFormatter.format(session.cues)
+        if (srt.isEmpty()) return
+        val share = Intent(Intent.ACTION_SEND)
+        share.type = "text/plain"
+        share.putExtra(Intent.EXTRA_SUBJECT, subtitleSessionFileName(entry))
+        share.putExtra(Intent.EXTRA_TEXT, srt)
+        startActivity(
+            Intent.createChooser(share, getString(R.string.home_history_export_subtitles))
+        )
+    }
+
+    /** The suggested .srt name of a stored session, from its date. */
+    private fun subtitleSessionFileName(entry: DictationHistory.Entry): String {
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT)
+            .format(Date(entry.timestampMillis))
+        return "aura-subtitles-$stamp.srt"
     }
 
     private fun copyDictation(text: String) {
