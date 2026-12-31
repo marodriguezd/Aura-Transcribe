@@ -108,11 +108,14 @@ class OnDeviceSubtitleTranslator internal constructor(
      * unavailability first and failure second, in the same call;
      * the attempt settles only when the failure lands, so a routing
      * decision made on that failure never leaks a premature
-     * unavailability to the caller.
+     * unavailability to the caller. (The handler properties are
+     * m-prefixed on purpose: named `onSuccess`, the success call
+     * inside the override would resolve to the override itself and
+     * the handler would never run.)
      */
     private class AttemptCallback(
-        private val onSuccess: (String?) -> Unit,
-        private val onFailure: (Throwable, Boolean) -> Unit
+        private val mOnSuccess: (String?) -> Unit,
+        private val mOnFailure: (Throwable, Boolean) -> Unit
     ) : SubtitleTranslator.Callback {
         private var mSignalledUnavailable = false
         private var mSettled = false
@@ -120,7 +123,7 @@ class OnDeviceSubtitleTranslator internal constructor(
         override fun onSuccess(translatedText: String?) {
             if (mSettled) return
             mSettled = true
-            onSuccess(translatedText)
+            mOnSuccess(translatedText)
         }
 
         override fun onUnavailable() {
@@ -130,7 +133,7 @@ class OnDeviceSubtitleTranslator internal constructor(
         override fun onFailure(error: Throwable) {
             if (mSettled) return
             mSettled = true
-            onFailure(error, mSignalledUnavailable)
+            mOnFailure(error, mSignalledUnavailable)
         }
     }
 
@@ -194,8 +197,8 @@ class OnDeviceSubtitleTranslator internal constructor(
         translateDirect(
             sourceText, sourceLanguage, targetLanguage,
             AttemptCallback(
-                onSuccess = { translated -> callback.onSuccess(translated) },
-                onFailure = { error, signalledUnavailable ->
+                mOnSuccess = { translated -> callback.onSuccess(translated) },
+                mOnFailure = { error, signalledUnavailable ->
                     if (sourceText != null && sourceLanguage != null &&
                         targetLanguage != null &&
                         pivotRoute(sourceLanguage, targetLanguage) ==
@@ -262,20 +265,20 @@ class OnDeviceSubtitleTranslator internal constructor(
         translateDirect(
             sourceText, first.first, first.second,
             AttemptCallback(
-                onSuccess = { intermediate ->
+                mOnSuccess = { intermediate ->
                     translateDirect(
                         intermediate, second.first, second.second,
                         AttemptCallback(
-                            onSuccess = { translated ->
+                            mOnSuccess = { translated ->
                                 callback.onSuccess(translated)
                             },
-                            onFailure = { error, signalledUnavailable ->
+                            mOnFailure = { error, signalledUnavailable ->
                                 signalFailure(callback, error, signalledUnavailable)
                             }
                         )
                     )
                 },
-                onFailure = { error, signalledUnavailable ->
+                mOnFailure = { error, signalledUnavailable ->
                     signalFailure(callback, error, signalledUnavailable)
                 }
             )
