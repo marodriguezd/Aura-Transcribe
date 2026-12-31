@@ -50,6 +50,9 @@ import java.util.regex.Pattern
  * floating overlay ([SURFACE_BUBBLE]), the voice popup
  * ([SURFACE_POPUP]), the system recognition service
  * ([SURFACE_SERVICE]) and file transcription ([SURFACE_FILE]).
+ * The live-subtitle service records one entry per finished session
+ * ([SURFACE_SUBTITLES]), whose complete form lives in its sidecar —
+ * see [SubtitleSessionStore].
  * The IME is the one exception: its delivery path lives entirely inside the
  * frozen `RustInputMethodService` (and the Rust bridges), so it cannot
  * be fed without touching a frozen file — see progress.md §2.AK. Recording
@@ -69,6 +72,15 @@ object DictationHistory {
     const val SURFACE_POPUP = "popup"
     const val SURFACE_FILE = "file"
     const val SURFACE_SERVICE = "service"
+
+    /**
+     * A finished live-subtitle session, recorded at its close by the
+     * subtitle service (piece 4, S6). The entry is only the session's
+     * face in the list: the complete session — full text and timed
+     * cues — lives in its [SubtitleSessionStore] sidecar, named by
+     * this entry's timestamp.
+     */
+    const val SURFACE_SUBTITLES = "subtitles"
 
     /** Duration value for entries whose surface did not measure one. */
     const val UNKNOWN_DURATION_MS = -1L

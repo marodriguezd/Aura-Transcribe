@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.DictationHistory
 import com.marodriguezd.auratranscribe.DictionaryPairs
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.SubtitleSessionStore
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
@@ -123,6 +125,12 @@ fun HomeScreen(
     onCopyEntry: (DictationHistory.Entry) -> Unit,
     onDeleteEntry: (DictationHistory.Entry) -> Unit,
     onClearHistory: () -> Unit,
+    // The stored subtitle sessions behind the history's subtitle
+    // entries, by entry timestamp (piece 4, S6): an entry present
+    // here expands to its full text and offers the .srt export; an
+    // entry absent here behaves as a plain dictation.
+    subtitleSessions: Map<Long, SubtitleSessionStore.Session> = emptyMap(),
+    onExportSubtitleSession: (DictationHistory.Entry) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -248,9 +256,15 @@ fun HomeScreen(
                     HistoryEntryCard(
                         entry = entry,
                         caption = time,
+                        session = if (entry.surface == DictationHistory.SURFACE_SUBTITLES) {
+                            subtitleSessions[entry.timestampMillis]
+                        } else {
+                            null
+                        },
                         onCopy = { onCopyEntry(entry) },
                         onDelete = { pendingDelete = entry },
                         onFixPair = { pair -> pendingFix = entry to pair },
+                        onExportSession = { onExportSubtitleSession(entry) },
                     )
                 }
             }
@@ -881,17 +895,24 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
 // the caption — the reference's IA tag's richer form; in the
 // Original the terms the dictionary stage replaced stand
 // underlined and tappable into the fix sheet, and the raw
-// expander steps aside for them.
+// expander steps aside for them. A subtitle session's entry
+// (piece 4, S6) whose sidecar is on disk expands instead to the
+// session's complete text, read from the sidecar, and offers
+// the session's .srt export; without the sidecar it is a plain
+// card, like any other entry.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
     caption: String,
+    session: SubtitleSessionStore.Session?,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
     onFixPair: (Pair<String, String>) -> Unit,
+    onExportSession: () -> Unit,
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
     var originalShown by rememberSaveable { mutableStateOf(false) }
+    var sessionShown by rememberSaveable { mutableStateOf(false) }
     AuraSurface(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
     ) {
@@ -971,9 +992,17 @@ private fun HistoryEntryCard(
                     )
                 } else {
                     Text(
-                        text = entry.text,
+                        text = if (sessionShown && session != null) {
+                            session.text
+                        } else {
+                            entry.text
+                        },
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 3,
+                        maxLines = if (sessionShown && session != null) {
+                            Int.MAX_VALUE
+                        } else {
+                            3
+                        },
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -1018,6 +1047,52 @@ private fun HistoryEntryCard(
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
+                    }
+                }
+                if (session != null) {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { sessionShown = !sessionShown },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(
+                                if (sessionShown) {
+                                    R.string.home_history_hide_session
+                                } else {
+                                    R.string.home_history_show_session
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(onClick = onExportSession),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.home_history_export_subtitles),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
                     }
                 }
             }

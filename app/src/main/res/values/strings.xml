@@ -706,6 +706,9 @@
     <string name="home_history_fix_save">Save</string>
     <string name="home_history_failed">Transcription failed</string>
     <string name="home_history_hide_raw">Hide text before refinement</string>
+    <string name="home_history_show_session">Show full session</string>
+    <string name="home_history_hide_session">Hide full session</string>
+    <string name="home_history_export_subtitles">Export subtitles (.srt)</string>
     <string name="home_history_today">Today</string>
     <string name="home_history_yesterday">Yesterday</string>
     <string name="settings_tab_appearance">Appearance</string>

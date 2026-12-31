@@ -395,6 +395,9 @@ different pipeline.
    finished text, after refinement (bubble surface). Every delivered final is recorded in the on-device
    history (500 entries, `DictationHistory`) by the overlay, popup,
    recognition service and file surfaces — **not** by the IME (§11.5).
+   A finished live-subtitle session is likewise recorded at its close
+   by the subtitle service, as one entry whose complete form lives in
+   its sidecar (§11.2).
    Each entry also stores the raw transcript the surface received from
    the engine — before refinement and snippet expansion (the engine's
    cleanup and proximity correction, §8.2–§8.3, have already run on
@@ -723,15 +726,25 @@ device-verified — **discipline only** at that layer.
   by the maintainer's decision of 2026-12-13 (§13); the planned free
   replacement (Bergamot) is superseded.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
-  `MAX_CUES = 500`) and persisted at session end to
-  `filesDir()/last_subtitle_session.srt`, which the activity offers to
-  save/share.
+  `MAX_CUES = 500`) and persisted at session end by
+  `SubtitleSessionStore`: the sidecar
+  `filesDir()/subtitle_sessions/<epochMillis>.json` holds the
+  complete, authorized session (full text + cues), and one
+  `DictationHistory` entry with surface `subtitles` is its face in
+  the history list — the entry's stored text caps like any other
+  entry's, its expansion reads the sidecar's full text, and the
+  entry exports the session's .srt from the sidecar. Orphaned
+  sidecars (their entry deleted or evicted) are swept when the
+  history loads; an entry whose sidecar is missing behaves as a
+  plain dictation, with no export action.
+  `filesDir()/last_subtitle_session.srt` remains as a cache of the
+  most recent session, which the activity offers to save/share.
 
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
 `OnDeviceSubtitleTranslatorTest`, `SubtitleHoldPolicyTest`,
 `SubtitleHoldTranslationTest`, `SubtitleSessionSourcePolicyTest`,
-`SubtitleModelGateTest`,
+`SubtitleModelGateTest`, `SubtitleSessionStoreTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 
