@@ -47,6 +47,12 @@
     <string name="subtitle_lines_2">2 lines</string>
     <string name="subtitle_lines_4">4 lines</string>
     <string name="subtitle_lines_all">All</string>
+    <string name="setting_subtitle_delay">Subtitle delay</string>
+    <string name="setting_subtitle_delay_desc">Each finished sentence appears whole after this delay, instead of word by word while it is spoken</string>
+    <string name="subtitle_delay_auto">Automatic</string>
+    <string name="subtitle_delay_short">Short</string>
+    <string name="subtitle_delay_medium">Medium</string>
+    <string name="subtitle_delay_long">Long</string>
 
     <string name="setting_subtitle_source_language">Audio language</string>
     <string name="setting_subtitle_source_language_desc">Language spoken in the audio. "Auto" detects it per segment. Pinning a language helps short or ambiguous fragments.</string>

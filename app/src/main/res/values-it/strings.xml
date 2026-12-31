@@ -46,6 +46,12 @@
     <string name="subtitle_lines_2">2 righe</string>
     <string name="subtitle_lines_4">4 righe</string>
     <string name="subtitle_lines_all">Tutte</string>
+    <string name="setting_subtitle_delay">Ritardo dei sottotitoli</string>
+    <string name="setting_subtitle_delay_desc">Ogni frase conclusa appare intera dopo questo ritardo, invece che parola per parola mentre viene pronunciata</string>
+    <string name="subtitle_delay_auto">Automatico</string>
+    <string name="subtitle_delay_short">Breve</string>
+    <string name="subtitle_delay_medium">Medio</string>
+    <string name="subtitle_delay_long">Lungo</string>
 
     <string name="setting_subtitle_source_language">Lingua dell\'audio</string>
     <string name="setting_subtitle_source_language_desc">Lingua parlata nell\'audio. «Auto» la rileva per ogni segmento. Fissare una lingua aiuta nei frammenti brevi o ambigui.</string>

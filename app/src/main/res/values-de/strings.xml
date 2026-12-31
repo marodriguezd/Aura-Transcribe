@@ -46,6 +46,12 @@
     <string name="subtitle_lines_2">2 Zeilen</string>
     <string name="subtitle_lines_4">4 Zeilen</string>
     <string name="subtitle_lines_all">Alle</string>
+    <string name="setting_subtitle_delay">Untertitelverzögerung</string>
+    <string name="setting_subtitle_delay_desc">Jeder abgeschlossene Satz erscheint nach dieser Verzögerung als Ganzes, statt Wort für Wort während des Sprechens</string>
+    <string name="subtitle_delay_auto">Automatisch</string>
+    <string name="subtitle_delay_short">Kurz</string>
+    <string name="subtitle_delay_medium">Mittel</string>
+    <string name="subtitle_delay_long">Lang</string>
 
     <string name="setting_subtitle_source_language">Audiosprache</string>
     <string name="setting_subtitle_source_language_desc">Im Audio gesprochene Sprache. „Auto“ erkennt sie pro Abschnitt. Eine feste Sprache hilft bei kurzen oder mehrdeutigen Ausschnitten.</string>

@@ -910,6 +910,7 @@ class MainActivity : AppCompatActivity() {
             autoStop = MarkerFileHelper.exists(this, MarkerStore.AUTO_STOP),
             dictationCleanup = settingsManager.isDictationCleanupEnabled,
             subtitleLines = SubtitlePrefs.getMaxLines(this),
+            subtitleDelay = SubtitlePrefs.getDelayMode(this),
         )
         val settingsView = contentRoot.findViewById<ComposeView>(R.id.scroll_settings)
         settingsView.setContent {
@@ -999,6 +1000,10 @@ class MainActivity : AppCompatActivity() {
                         onSubtitleLinesChange = { lines ->
                             SubtitlePrefs.setMaxLines(this, lines)
                             settings = settings.copy(subtitleLines = lines)
+                        },
+                        onSubtitleDelayChange = { mode ->
+                            SubtitlePrefs.setDelayMode(this, mode)
+                            settings = settings.copy(subtitleDelay = mode)
                         },
                         onBackupExportClick = {
                             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)

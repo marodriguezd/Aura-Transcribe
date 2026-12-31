@@ -51,6 +51,7 @@ public class MarkerStoreTest {
                 "pp_api_key_migrated",
                 "subtitle_translation_target",
                 "subtitle_source_language",
+                "subtitle_delay",
                 "subtitle_lines",
                 "subtitle_overlay_y",
                 "floating_bubble_pos",

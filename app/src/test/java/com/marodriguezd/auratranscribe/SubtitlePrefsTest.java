@@ -56,4 +56,34 @@ public class SubtitlePrefsTest {
         assertEquals("auto", MarkerFileHelper.readStringFromFile(
                 dir, "subtitle_translation_target", SubtitleTranslationTargets.AUTO));
     }
+
+    @Test
+    public void delayModeDefaultsToAutoAndParsesStoredValues() {
+        // Nothing stored: the marker reads back empty and the mode
+        // resolves to AUTO, the grill's default (S5).
+        assertEquals("", MarkerFileHelper.readStringFromFile(
+                dir, "subtitle_delay", ""));
+        assertEquals(SubtitleDelayMode.AUTO, SubtitlePrefs.parseDelayMode(
+                MarkerFileHelper.readStringFromFile(dir, "subtitle_delay", "")));
+        assertEquals(SubtitleDelayMode.AUTO, SubtitlePrefs.parseDelayMode(null));
+        assertEquals(SubtitleDelayMode.AUTO, SubtitlePrefs.parseDelayMode("bogus"));
+
+        MarkerFileHelper.writeStringToFile(dir, "subtitle_delay", "long");
+        assertEquals(SubtitleDelayMode.LONG, SubtitlePrefs.parseDelayMode(
+                MarkerFileHelper.readStringFromFile(dir, "subtitle_delay", "")));
+        assertEquals(SubtitleDelayMode.SHORT, SubtitlePrefs.parseDelayMode("short"));
+        assertEquals(SubtitleDelayMode.MEDIUM, SubtitlePrefs.parseDelayMode("medium"));
+    }
+
+    @Test
+    public void delayModesResolveToTheirMilliseconds() {
+        assertEquals(600L, SubtitlePrefs.delayMs(SubtitleDelayMode.SHORT));
+        assertEquals(1200L, SubtitlePrefs.delayMs(SubtitleDelayMode.MEDIUM));
+        assertEquals(2500L, SubtitlePrefs.delayMs(SubtitleDelayMode.LONG));
+        // AUTO carries the calibrated default (design §2/L1): equal
+        // to MEDIUM today, and the only value calibration may move.
+        assertEquals(SubtitlePrefs.AUTO_DELAY_MS,
+                SubtitlePrefs.delayMs(SubtitleDelayMode.AUTO));
+        assertEquals(1200L, SubtitlePrefs.AUTO_DELAY_MS);
+    }
 }

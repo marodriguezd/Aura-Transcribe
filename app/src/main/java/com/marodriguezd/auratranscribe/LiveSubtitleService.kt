@@ -224,6 +224,8 @@ class LiveSubtitleService : Service() {
         isRecording = false
         stopAudioCapture()
         resetTranslationState()
+        mMainHandler.removeCallbacks(mHoldDrainRunnable)
+        mHoldPolicy.clear()
         mSubtitleSourceLanguage = SubtitleTranslationTargets.AUTO
         mSessionResolvedSourceCode = null
         val translator = mTranslator
@@ -339,6 +341,9 @@ class LiveSubtitleService : Service() {
         mWindowManager = windowManager
 
         mMaxLines = SubtitlePrefs.getMaxLines(this)
+        mHoldPolicy = SubtitleHoldPolicy(
+            SubtitlePrefs.delayMs(SubtitlePrefs.getDelayMode(this)),
+        )
         mCaptionTextWidthPx = 0
         mCaptionMeasurer = SubtitleCaptionAdapter.StaticLayoutCaptionMeasurer(
             SubtitleCaptionAdapter.captionPaint(this),
@@ -578,6 +583,15 @@ class LiveSubtitleService : Service() {
     private var mWindowStartAbs = 0L
     private var mMaxLines = SubtitlePrefs.DEFAULT_MAX_LINES
     private var mDisplayedEndAbs = 0L
+
+    // The presentation hold of the no-translation regime (grill
+    // S1/S4/S5): finals wait out the user's delay in the policy
+    // before they enter mCommitted, and partials never paint.
+    // Recreated per session in setupOverlay with the delay the
+    // settings hold at session start. The translation regime does
+    // not consult it yet — Pieza 2 puts it on the same policy.
+    private var mHoldPolicy = SubtitleHoldPolicy(SubtitlePrefs.AUTO_DELAY_MS)
+    private val mHoldDrainRunnable = Runnable { drainHoldPolicy() }
     private var mTranslationMode = false
     private var mTranslationTarget: String = SubtitleTranslationTargets.AUTO
     private var mModelLanguage = "auto"
@@ -645,9 +659,12 @@ class LiveSubtitleService : Service() {
                     mLastPartial = ""
                     onFinalTranslated(text)
                 } else {
-                    mCommitted.append(text)
-                    logFinalizedCue(text)
-                    updateDisplay("")
+                    // The hold (S1/S5): the closed sentence waits
+                    // out its delay in the policy and enters the
+                    // committed window only when the drain publishes
+                    // it — never live, never word by word.
+                    mHoldPolicy.onFinal(text, SystemClock.elapsedRealtime())
+                    scheduleHoldDrain()
                 }
             } else {
                 if (mTranslationMode) {
@@ -655,10 +672,42 @@ class LiveSubtitleService : Service() {
                     onPartialTranslated(text)
                     renderTranslatedCaption("")
                 } else {
-                    updateDisplay(text)
+                    // Partials never paint in this regime (S1): the
+                    // policy takes them and discards them by design.
+                    mHoldPolicy.onPartial(text, SystemClock.elapsedRealtime())
                 }
             }
         }
+    }
+
+    /**
+     * Arms the hold drain for the head cue's wake instant. Called
+     * whenever a final enters the hold and after every drain; at
+     * most one drain is ever armed.
+     */
+    private fun scheduleHoldDrain() {
+        mMainHandler.removeCallbacks(mHoldDrainRunnable)
+        if (!mSessionActive) return
+        val wake = mHoldPolicy.nextWakeAtMs() ?: return
+        val delay = wake - SystemClock.elapsedRealtime()
+        mMainHandler.postDelayed(mHoldDrainRunnable, if (delay > 0) delay else 0)
+    }
+
+    /**
+     * Publishes every cue the hold releases: each enters the
+     * committed window whole and is logged for the session SRT at
+     * its publication instant — the commit the record has always
+     * timestamped, now the moment the caption actually lands.
+     */
+    private fun drainHoldPolicy() {
+        if (!mSessionActive || mOverlayHost == null) return
+        val published = mHoldPolicy.dueCues(SystemClock.elapsedRealtime())
+        for (text in published) {
+            mCommitted.append(text)
+            logFinalizedCue(text)
+        }
+        if (published.isNotEmpty()) updateDisplay("")
+        scheduleHoldDrain()
     }
 
     private fun onFinalTranslated(text: String) {
