@@ -220,6 +220,12 @@ class LiveSubtitleService : Service() {
         if (!mSessionActive) return
         mSessionActive = false
         mSessionGeneration++
+        // Session stop: cues still inside their presentation delay belong
+        // to the session record even though they will never be shown —
+        // flush them into the SRT log in close order before it renders.
+        for (text in mHoldPolicy.dueCues(Long.MAX_VALUE)) {
+            logFinalizedCue(text)
+        }
         flushSrtSession()
         isRecording = false
         stopAudioCapture()
