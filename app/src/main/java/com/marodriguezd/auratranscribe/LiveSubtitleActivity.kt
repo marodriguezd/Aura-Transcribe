@@ -363,7 +363,7 @@ class LiveSubtitleActivity : AppCompatActivity() {
      *  way ModelsActivity gathers it. */
     private fun installedModelSizes(): Map<String, Long> {
         val sizes = HashMap<String, Long>()
-        val files = File(File(filesDir, "models")).listFiles { _, name ->
+        val files = File(filesDir, "models").listFiles { _, name ->
             name.lowercase(Locale.ROOT).endsWith(".gguf")
         }
         if (files != null) {
