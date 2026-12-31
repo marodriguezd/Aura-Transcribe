@@ -84,6 +84,17 @@
     <string name="subs_gate_download_failed">Il download del modello non è terminato, quindi i sottotitoli non sono partiti</string>
     <string name="subs_gate_download_busy">È già in corso il download di un altro modello. Attendi che termini e riprova.</string>
     <string name="subs_gate_current_model">il modello attuale</string>
+    <string name="subs_packs_title">Pacchetti di traduzione scaricati</string>
+    <string name="subs_packs_desc">I pacchetti di traduzione si scaricano al primo utilizzo. Rimuovere un pacchetto libera il suo spazio; verrà scaricato di nuovo la prossima volta che servirà.</string>
+    <string name="subs_packs_loading">Caricamento…</string>
+    <string name="subs_packs_empty">Nessun pacchetto di traduzione ancora scaricato.</string>
+    <string name="subs_packs_error">Non è stato possibile elencare i pacchetti scaricati su questo dispositivo.</string>
+    <string name="subs_packs_delete">Elimina</string>
+    <string name="subs_packs_delete_title">Eliminare questo pacchetto?</string>
+    <string name="subs_packs_delete_body">Il pacchetto %1$s verrà rimosso da questo dispositivo. Verrà scaricato di nuovo la prossima volta che servirà.</string>
+    <string name="subs_packs_deleted">Pacchetto rimosso</string>
+    <string name="subs_packs_delete_failed">Non è stato possibile rimuovere il pacchetto</string>
+    <string name="subs_packs_session_note">I pacchetti non possono essere rimossi mentre è in corso una sessione di sottotitoli.</string>
     <string name="subtitle_translation_downloading">Download del modello di traduzione…</string>
     <string name="subtitle_translation_ready">Modello di traduzione pronto</string>
     <string name="subtitle_translation_download_failed">Impossibile scaricare il modello di traduzione; i sottotitoli restano nella lingua originale</string>

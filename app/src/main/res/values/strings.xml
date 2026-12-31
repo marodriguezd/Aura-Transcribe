@@ -85,6 +85,17 @@
     <string name="subs_gate_download_failed">The model download did not finish, so subtitles were not started</string>
     <string name="subs_gate_download_busy">Another model download is already in progress. Wait for it to finish, then try again.</string>
     <string name="subs_gate_current_model">the current model</string>
+    <string name="subs_packs_title">Downloaded translation packs</string>
+    <string name="subs_packs_desc">Translation packs download on first use. Removing a pack frees its space; it downloads again the next time it is needed.</string>
+    <string name="subs_packs_loading">Loading…</string>
+    <string name="subs_packs_empty">No translation packs downloaded yet.</string>
+    <string name="subs_packs_error">The downloaded packs could not be listed on this device.</string>
+    <string name="subs_packs_delete">Delete</string>
+    <string name="subs_packs_delete_title">Delete this pack?</string>
+    <string name="subs_packs_delete_body">The %1$s pack will be removed from this device. It downloads again the next time it is needed.</string>
+    <string name="subs_packs_deleted">Pack removed</string>
+    <string name="subs_packs_delete_failed">The pack could not be removed</string>
+    <string name="subs_packs_session_note">Packs cannot be removed while a subtitle session is running.</string>
     <string name="subtitle_translation_downloading">Downloading the translation model…</string>
     <string name="subtitle_translation_ready">Translation model ready</string>
     <string name="subtitle_translation_download_failed">Couldn\'t download the translation model; subtitles stay in the original language</string>

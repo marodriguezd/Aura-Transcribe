@@ -84,6 +84,17 @@
     <string name="subs_gate_download_failed">模型下载未完成，字幕未启动</string>
     <string name="subs_gate_download_busy">另一个模型正在下载中。请等待其完成后再重试。</string>
     <string name="subs_gate_current_model">当前模型</string>
+    <string name="subs_packs_title">已下载的翻译包</string>
+    <string name="subs_packs_desc">翻译包会在首次使用时下载。删除翻译包可释放其占用空间；下次需要时将重新下载。</string>
+    <string name="subs_packs_loading">正在加载…</string>
+    <string name="subs_packs_empty">尚未下载任何翻译包。</string>
+    <string name="subs_packs_error">无法在此设备上列出已下载的翻译包。</string>
+    <string name="subs_packs_delete">删除</string>
+    <string name="subs_packs_delete_title">删除此翻译包？</string>
+    <string name="subs_packs_delete_body">将从此设备中删除 %1$s 翻译包。下次需要时将重新下载。</string>
+    <string name="subs_packs_deleted">翻译包已删除</string>
+    <string name="subs_packs_delete_failed">无法删除翻译包</string>
+    <string name="subs_packs_session_note">字幕会话运行期间无法删除翻译包。</string>
     <string name="subtitle_translation_downloading">正在下载翻译模型…</string>
     <string name="subtitle_translation_ready">翻译模型已就绪</string>
     <string name="subtitle_translation_download_failed">无法下载翻译模型；字幕将保留原语言</string>

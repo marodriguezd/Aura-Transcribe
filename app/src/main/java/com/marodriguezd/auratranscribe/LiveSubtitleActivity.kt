@@ -24,6 +24,8 @@ import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.subtitles.LiveSubtitleScreen
 import com.marodriguezd.auratranscribe.ui.subtitles.LiveSubtitleState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleGateUi
+import com.marodriguezd.auratranscribe.ui.subtitles.SubtitlePackEntryUi
+import com.marodriguezd.auratranscribe.ui.subtitles.SubtitlePacksUi
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.File
 import java.io.FileInputStream
@@ -51,10 +53,19 @@ import java.util.Locale
  * permission is asked for. A gate download the user hides detaches
  * the flow from it; the download itself keeps its own notification
  * and is never cancelled from here.
+ *
+ * The screen also carries the downloaded translation packs'
+ * management (Pieza 6b; grill T4): the packs ML Kit holds on the
+ * device, listed through the [SubtitlePackStore] seam with
+ * [SubtitlePackPolicy] deciding what is listed, and deletable one
+ * by one behind a confirmation — never while a session is active.
+ * Downloads themselves stay on the translator's first-use path and
+ * this screen's prewarm; nothing here downloads on demand.
  */
 class LiveSubtitleActivity : AppCompatActivity() {
     private lateinit var projectionManager: MediaProjectionManager
     private var prewarmTranslator: OnDeviceSubtitleTranslator? = null
+    private val packStore: SubtitlePackStore = MlKitSubtitlePackStore()
     private var waitingForOverlayPermission = false
     private var projectionStarted = false
 
@@ -224,10 +235,12 @@ class LiveSubtitleActivity : AppCompatActivity() {
                         pendingGateJob = false
                         hideModelGate()
                     },
+                    onDeletePack = { deleteDownloadedPack(it) },
                 )
             }
         }
         prewarmTranslator(false)
+        refreshDownloadedPacks()
     }
 
     /** The old spinners' labels: the localised "automatic" entry, then
@@ -559,6 +572,11 @@ class LiveSubtitleActivity : AppCompatActivity() {
         // where the user comes back to afterwards.
         state = state.copy(srtAvailable = SubtitleSrtStore.hasSession(this))
 
+        // The pack list likewise reflects the store as it now
+        // stands (a session may have downloaded a pack, or one may
+        // have been deleted elsewhere, since the screen was left).
+        refreshDownloadedPacks()
+
         reconcileGateJob()
 
         if (waitingForOverlayPermission) {
@@ -588,13 +606,16 @@ class LiveSubtitleActivity : AppCompatActivity() {
         val sourceCode: String? = SubtitleTranslationTargets.primaryTag(source)
         val translator = prewarmTranslatorInstance()
         if (sourceCode == null) {
-            translator.prewarm("en", targetCode, if (notify) translationStatusCallback() else null)
-            translator.prewarm("zh", targetCode, null)
+            translator.prewarm(
+                "en", targetCode,
+                if (notify) translationStatusCallback() else packsRefreshCallback()
+            )
+            translator.prewarm("zh", targetCode, packsRefreshCallback())
         } else {
             translator.prewarm(
                 sourceCode,
                 targetCode,
-                if (notify) translationStatusCallback() else null,
+                if (notify) translationStatusCallback() else packsRefreshCallback(),
             )
         }
     }
@@ -610,6 +631,7 @@ class LiveSubtitleActivity : AppCompatActivity() {
     private fun translationStatusCallback(): OnDeviceSubtitleTranslator.PrewarmCallback =
         object : OnDeviceSubtitleTranslator.PrewarmCallback {
             override fun onReady() {
+                refreshDownloadedPacks()
                 showTranslationStatus(R.string.subtitle_translation_ready)
             }
 
@@ -630,6 +652,114 @@ class LiveSubtitleActivity : AppCompatActivity() {
                 getString(stringRes),
                 Snackbar.LENGTH_LONG,
             ).show()
+        }
+    }
+
+    /**
+     * A silent prewarm ear (Pieza 6b): a pack that lands while this
+     * screen is open joins the management list without a snackbar —
+     * the list must never lag the store it manages.
+     */
+    private fun packsRefreshCallback(): OnDeviceSubtitleTranslator.PrewarmCallback =
+        object : OnDeviceSubtitleTranslator.PrewarmCallback {
+            override fun onReady() {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) refreshDownloadedPacks()
+                }
+            }
+        }
+
+    // --- Downloaded pack management (Pieza 6b) -------------------
+
+    /**
+     * Reloads the downloaded-pack list from the store: the raw
+     * codes the store reports pass through
+     * [SubtitlePackPolicy.listableCodes] — what is listed is the
+     * policy's call — and each survivor gets its display label.
+     * Runs on open, on resume, after a deletion settles and when a
+     * prewarm lands a pack, so the list never names a pack the
+     * store no longer holds. A failed read keeps the last list and
+     * only surfaces as the error state when there is none.
+     */
+    private fun refreshDownloadedPacks() {
+        val current = state.packs ?: SubtitlePacksUi()
+        state = state.copy(
+            packs = current.copy(
+                loading = true,
+                sessionActive = LiveSubtitleService.isSessionActive,
+            )
+        )
+        packStore.downloadedLanguages { codes, error ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val base = state.packs ?: SubtitlePacksUi()
+                state = if (error != null || codes == null) {
+                    state.copy(
+                        packs = base.copy(
+                            loading = false,
+                            failed = true,
+                            sessionActive = LiveSubtitleService.isSessionActive,
+                        )
+                    )
+                } else {
+                    state.copy(
+                        packs = SubtitlePacksUi(
+                            entries = SubtitlePackPolicy.listableCodes(codes)
+                                .map { code ->
+                                    SubtitlePackEntryUi(code, packLabel(code))
+                                },
+                            loading = false,
+                            failed = false,
+                            sessionActive = LiveSubtitleService.isSessionActive,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    /** A downloaded pack's display name: the pickers' label for
+     *  the language — Chinese keeps its explicit Simplified name,
+     *  as in [languageLabels]. */
+    private fun packLabel(code: String): String {
+        if (code == "zh") return getString(R.string.subtitle_language_zh_simplified)
+        val tag = SubtitleTranslationTargets.TAGS.firstOrNull {
+            SubtitleTranslationTargets.languageCode(it) == code
+        }
+        return if (tag != null) Locale.forLanguageTag(tag).displayName else code
+    }
+
+    /**
+     * Deletes one downloaded pack through the store and refreshes
+     * the list from the store's new state. The gate is the
+     * policy's: never while a session is active — the surface
+     * declares the block (the same note the card shows) instead of
+     * pulling model files from under the session's own translator.
+     * After a successful deletion the prewarm translator is
+     * dropped: its bookkeeping would still name the pack
+     * downloaded, while a fresh instance re-downloads on first
+     * use — T4's rule — instead of reporting the pack ready.
+     */
+    private fun deleteDownloadedPack(code: String) {
+        if (!SubtitlePackPolicy.deletionAllowed(LiveSubtitleService.isSessionActive)) {
+            UiNotify.shortToast(this, getString(R.string.subs_packs_session_note))
+            refreshDownloadedPacks()
+            return
+        }
+        packStore.deleteLanguage(code) { success, _ ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (success) {
+                    prewarmTranslator?.cancelAll()
+                    prewarmTranslator = null
+                    UiNotify.shortToast(this, getString(R.string.subs_packs_deleted))
+                } else {
+                    UiNotify.shortToast(
+                        this, getString(R.string.subs_packs_delete_failed)
+                    )
+                }
+                refreshDownloadedPacks()
+            }
         }
     }
 

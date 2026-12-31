@@ -84,6 +84,17 @@
     <string name="subs_gate_download_failed">La descarga del modelo no terminó, así que los subtítulos no se iniciaron</string>
     <string name="subs_gate_download_busy">Ya hay otra descarga de modelo en curso. Espera a que termine y vuelve a intentarlo.</string>
     <string name="subs_gate_current_model">el modelo actual</string>
+    <string name="subs_packs_title">Paquetes de traducción descargados</string>
+    <string name="subs_packs_desc">Los paquetes de traducción se descargan al primer uso. Al quitar un paquete se libera su espacio; volverá a descargarse la próxima vez que se necesite.</string>
+    <string name="subs_packs_loading">Cargando…</string>
+    <string name="subs_packs_empty">Aún no se ha descargado ningún paquete de traducción.</string>
+    <string name="subs_packs_error">No se pudieron listar los paquetes descargados en este dispositivo.</string>
+    <string name="subs_packs_delete">Eliminar</string>
+    <string name="subs_packs_delete_title">¿Eliminar este paquete?</string>
+    <string name="subs_packs_delete_body">El paquete de %1$s se quitará de este dispositivo. Volverá a descargarse la próxima vez que se necesite.</string>
+    <string name="subs_packs_deleted">Paquete eliminado</string>
+    <string name="subs_packs_delete_failed">No se pudo eliminar el paquete</string>
+    <string name="subs_packs_session_note">Los paquetes no se pueden eliminar mientras haya una sesión de subtítulos en curso.</string>
     <string name="subtitle_translation_downloading">Descargando el modelo de traducción…</string>
     <string name="subtitle_translation_ready">Modelo de traducción listo</string>
     <string name="subtitle_translation_download_failed">No se pudo descargar el modelo de traducción; los subtítulos se quedan en el idioma original</string>
