@@ -1,7 +1,9 @@
-# Aura Transcribe v1.4.0
+# Aura Transcribe v1.5.0
 
-Aura Transcribe 1.4.0 changes the engine behind on-device AI refinement. The previous model — Qwen3-0.6B in GGUF format, served by the old llama.cpp bridge — is retired, and refinement moves to Qwen3.5-0.8B on LiteRT-LM, the same runtime Project Mountain already runs: a more capable model, under the house policy of GPU first with an automatic fallback to CPU, and no engine selector to babysit.
+Live subtitles grow up. Until now they painted words as they arrived; now each subtitle waits until its sentence closes, and appears complete, once, in its final form. A short delay — automatic by default, adjustable in Settings — gives the on-device refinement time to finish the sentence before you read it, so what you see no longer rewrites itself under your eyes.
 
-When you update, the Standard pack downloads the new model (486 MB) the first time the pack is completed; the speech models do not change. The old model's file (397 MB) is no longer used and no longer appears in the app. Aura never deletes a user's files, so if you want that space back, you can remove the .gguf file from the models folder by hand.
+With translation on, the subtitle is held until its translation lands: only the translation is ever shown, never the original flashing first. If a language pair is weak on this device, Aura bridges through English and says so on the status line. Chinese (simplified), Japanese and Korean join the target list, and downloaded language packs can now be reviewed and deleted from the subtitle screen.
 
-Everything else — dictation, the floating bubble, live subtitles, your history — works exactly as before. What changes is what refines your words: a newer model, on the engine the rest of the house already trusts.
+A session keeps the language it started with and tells you once if the audio drifts to another. When you stop, the session joins your history like any other transcription, with its full text and timings, and can be exported as a subtitle file.
+
+Starting subtitles checks your speech model first: if the streaming model is missing, Aura offers the coherent download or activation right there — no dead ends.
