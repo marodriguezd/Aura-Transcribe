@@ -3,7 +3,11 @@ package com.marodriguezd.auratranscribe;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -104,6 +108,32 @@ public class OnDeviceSubtitleTranslatorTest {
         @Override public void onReady() { ready++; }
         @Override public void onUnavailable() { unavailable++; }
         @Override public void onDownloading() { downloading++; }
+    }
+
+    /**
+     * A backend whose clients are per-pair: each pair gets its own
+     * {@link FakeClient}, and pairs named in {@code nullClientPairs}
+     * cannot be served at all (createClient returns null) — the
+     * engine's declared "this pair cannot be served" signal the
+     * English bridge (Pieza 6a) routes around.
+     */
+    private static final class PerPairBackend implements OnDeviceSubtitleTranslator.Backend {
+        final Map<String, FakeClient> clients = new HashMap<>();
+        final Set<String> nullClientPairs = new HashSet<>();
+        final List<String> createdPairs = new ArrayList<>();
+
+        @Override
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @Override
+        public Client createClient(String sourceCode, String targetCode) {
+            String key = sourceCode + ":" + targetCode;
+            createdPairs.add(key);
+            if (nullClientPairs.contains(key)) return null;
+            return clients.computeIfAbsent(key, k -> new FakeClient());
+        }
     }
 
     @Test
@@ -391,6 +421,117 @@ public class OnDeviceSubtitleTranslatorTest {
         assertEquals(0, prewarm.ready);
         assertEquals(OnDeviceSubtitleTranslator.PairState.FAILED,
                 translator.pairState("es", "en"));
+    }
+
+    @Test
+    public void unservableDirectPairIsBridgedThroughEnglish() {
+        PerPairBackend backend = new PerPairBackend();
+        backend.nullClientPairs.add("zh:es");
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        List<String> pivotEvents = new ArrayList<>();
+        translator.setPivotListener((source, target) -> pivotEvents.add(source + ":" + target));
+        RecordingCallback cb = new RecordingCallback();
+
+        translator.translate("你好", "zh", "es", cb);
+
+        // One request, one cue: it completes with the second leg's
+        // translation of the first leg's output, and the caller
+        // never sees the direct pair's failure.
+        assertEquals(1, cb.successes.size());
+        assertEquals("T:T:你好", cb.successes.get(0));
+        assertTrue(cb.failures.isEmpty());
+        assertEquals(0, cb.unavailableCalls);
+        assertTrue(backend.createdPairs.contains("zh:en"));
+        assertTrue(backend.createdPairs.contains("en:es"));
+        // The bridge is declared, never silent.
+        assertEquals(1, pivotEvents.size());
+        assertEquals("zh:es", pivotEvents.get(0));
+    }
+
+    @Test
+    public void latchedUnservablePairGoesStraightToTheBridge() {
+        PerPairBackend backend = new PerPairBackend();
+        backend.nullClientPairs.add("zh:es");
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+
+        translator.translate("你好", "zh", "es", new RecordingCallback());
+        RecordingCallback cb = new RecordingCallback();
+        translator.translate("世界", "zh", "es", cb);
+
+        assertEquals("T:T:世界", cb.successes.get(0));
+        // The direct client was attempted once, for the first
+        // request; the latched failure routes the second request
+        // to the bridge without re-asking for it.
+        int directAttempts = 0;
+        for (String pair : backend.createdPairs) {
+            if (pair.equals("zh:es")) directAttempts++;
+        }
+        assertEquals(1, directAttempts);
+    }
+
+    @Test
+    public void englishPairNeverPivotsWhenUnservable() {
+        PerPairBackend backend = new PerPairBackend();
+        backend.nullClientPairs.add("en:es");
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        List<String> pivotEvents = new ArrayList<>();
+        translator.setPivotListener((source, target) -> pivotEvents.add(source + ":" + target));
+        RecordingCallback cb = new RecordingCallback();
+
+        translator.translate("hello", "en", "es", cb);
+
+        // English is the bridge itself: the pair runs direct and
+        // fails declared, with no bridge leg ever created.
+        assertEquals(1, cb.unavailableCalls);
+        assertEquals(1, cb.failures.size());
+        assertTrue(cb.successes.isEmpty());
+        assertEquals(1, backend.createdPairs.size());
+        assertTrue(pivotEvents.isEmpty());
+    }
+
+    @Test
+    public void aFailingBridgeLegFailsTheRequestDeclared() {
+        // Second leg unservable.
+        PerPairBackend backend = new PerPairBackend();
+        backend.nullClientPairs.add("zh:es");
+        backend.nullClientPairs.add("en:es");
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingCallback cb = new RecordingCallback();
+
+        translator.translate("你好", "zh", "es", cb);
+
+        assertEquals(1, cb.unavailableCalls);
+        assertEquals(1, cb.failures.size());
+        assertTrue(cb.successes.isEmpty());
+
+        // First leg unservable.
+        PerPairBackend backend2 = new PerPairBackend();
+        backend2.nullClientPairs.add("zh:es");
+        backend2.nullClientPairs.add("zh:en");
+        OnDeviceSubtitleTranslator translator2 = new OnDeviceSubtitleTranslator(backend2);
+        RecordingCallback cb2 = new RecordingCallback();
+
+        translator2.translate("你好", "zh", "es", cb2);
+
+        assertEquals(1, cb2.unavailableCalls);
+        assertEquals(1, cb2.failures.size());
+        assertTrue(cb2.successes.isEmpty());
+    }
+
+    @Test
+    public void servablePairNeverTouchesTheBridge() {
+        PerPairBackend backend = new PerPairBackend();
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        List<String> pivotEvents = new ArrayList<>();
+        translator.setPivotListener((source, target) -> pivotEvents.add(source + ":" + target));
+        RecordingCallback cb = new RecordingCallback();
+
+        translator.translate("你好", "zh", "es", cb);
+
+        assertEquals("T:你好", cb.successes.get(0));
+        assertEquals(1, backend.createdPairs.size());
+        assertEquals("zh:es", backend.createdPairs.get(0));
+        assertTrue(pivotEvents.isEmpty());
     }
 
     @Test

@@ -9,7 +9,8 @@ object SubtitleTranslationTargets {
     @JvmField
     val TAGS: List<String> = Arrays.asList(
         AUTO,
-        "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU"
+        "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU",
+        "zh-CN", "ja-JP", "ko-KR"
     )
 
     @JvmField
@@ -33,7 +34,7 @@ object SubtitleTranslationTargets {
     fun languageCode(tag: String?): String? {
         val primary = primaryTag(tag) ?: return null
         return when (primary) {
-            "en", "es", "fr", "de", "it", "pt", "ru" -> primary
+            "en", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko" -> primary
             else -> null
         }
     }

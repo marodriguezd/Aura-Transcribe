@@ -66,6 +66,8 @@
     <string name="subtitle_translation_saved">Traducción de subtítulos guardada</string>
     <string name="subs_translation_unavailable">La traducción de subtítulos no está disponible en este dispositivo; los subtítulos no se traducirán.</string>
     <string name="subs_other_language_notice">Se está detectando otro idioma; los subtítulos seguirán en el idioma de la sesión.</string>
+    <string name="subs_via_english">Traduciendo vía inglés</string>
+    <string name="subtitle_language_zh_simplified">Chino simplificado</string>
     <string name="subs_gate_no_model_title">Hace falta un modelo de voz</string>
     <string name="subs_gate_no_model_body">Los subtítulos en directo reconocen la voz en este dispositivo, y aún no hay ningún modelo de voz instalado. Descarga %1$s: subtitula mientras se pronuncian las palabras, y la traducción sigue funcionando con ML Kit.</string>
     <string name="subs_gate_missing_title">Falta el modelo de streaming</string>

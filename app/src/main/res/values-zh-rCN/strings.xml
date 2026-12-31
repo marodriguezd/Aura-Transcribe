@@ -66,6 +66,8 @@
     <string name="subtitle_translation_saved">字幕翻译已保存</string>
     <string name="subs_translation_unavailable">此设备不支持字幕翻译；字幕将不会被翻译。</string>
     <string name="subs_other_language_notice">检测到另一种语言；字幕将继续使用本次会话的语言。</string>
+    <string name="subs_via_english">正在通过英语中转翻译</string>
+    <string name="subtitle_language_zh_simplified">简体中文</string>
     <string name="subs_gate_no_model_title">需要语音模型</string>
     <string name="subs_gate_no_model_body">实时字幕在本设备上识别语音，但尚未安装任何语音模型。下载 %1$s：它会在说话的同时显示字幕，翻译仍通过 ML Kit 进行。</string>
     <string name="subs_gate_missing_title">缺少流式模型</string>

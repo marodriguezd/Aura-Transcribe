@@ -348,6 +348,7 @@ class LiveSubtitleService : Service() {
         mTranslationQueue.reset()
         mCaptionBuffer.clear()
         mTranslationUnavailableNotified = false
+        mViaEnglishNotified = false
         mSubtitleContextWindow?.clearCache()
     }
 
@@ -395,7 +396,17 @@ class LiveSubtitleService : Service() {
         mSubtitleContextWindow = SubtitleContextWindow()
         resetTranslationState()
         mTranslationMode = SubtitleTranslationTargets.AUTO != mTranslationTarget
-        mTranslator = if (mTranslationMode) OnDeviceSubtitleTranslator() else null
+        val sessionTranslator = if (mTranslationMode) OnDeviceSubtitleTranslator() else null
+        if (sessionTranslator != null) {
+            // The bridge declaration (Pieza 6a): the translator
+            // reports every request it routes through English, and
+            // the strip says so once per session.
+            val gen = mSessionGeneration
+            sessionTranslator.setPivotListener { _, _ ->
+                postForSession(gen) { notifyViaEnglish() }
+            }
+        }
+        mTranslator = sessionTranslator
 
         // The caption window carries no blur since wave 5: the
         // strip is opaque by design (§3.10), and the blur policy
@@ -628,6 +639,7 @@ class LiveSubtitleService : Service() {
     private var mSrtSessionStartMs = 0L
     private val mTranslationQueue = SubtitleTranslationQueue()
     private var mTranslationUnavailableNotified = false
+    private var mViaEnglishNotified = false
 
     /**
      * Mirrors FloatingOverlayService.postForSession: the body is
@@ -981,6 +993,22 @@ class LiveSubtitleService : Service() {
     private fun notifyOtherLanguageDetected() {
         UiNotify.longToast(this, R.string.subs_other_language_notice)
         pushCaption(SubtitleCaptionState(getString(R.string.subs_other_language_notice)))
+    }
+
+    /**
+     * The session's translations are being bridged through English
+     * (Pieza 6a; grill T5): the user is told once, on the strip's
+     * status line — the plain snapshot the waiting and problem
+     * lines use; the next published cue re-renders the caption
+     * window over it. The bridge changes nothing else: a bridged
+     * cue still completes whole, in close order, with its final
+     * translation or not at all — never in silence, and never with
+     * the original in its place.
+     */
+    private fun notifyViaEnglish() {
+        if (mViaEnglishNotified) return
+        mViaEnglishNotified = true
+        pushCaption(SubtitleCaptionState(getString(R.string.subs_via_english)))
     }
 
     private fun renderTranslatedCaption() {

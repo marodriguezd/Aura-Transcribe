@@ -724,7 +724,18 @@ device-verified — **discipline only** at that layer.
   and surfaces the pack states (downloading / ready / failed). The
   engine was removed in the GPL-3.0 relicense and deliberately restored
   by the maintainer's decision of 2026-12-13 (§13); the planned free
-  replacement (Bergamot) is superseded.
+  replacement (Bergamot) is superseded. A pair the engine declares
+  unservable is bridged through English (`SubtitlePivotPolicy`,
+  Pieza 6a): source → English → target as two legs of the same
+  request inside the serial queue, declared on the strip's status
+  line ("via English", once per session); a pair involving English
+  never pivots, and a declared failure of either bridge leg retires
+  the cue like any declared failure. Grill T5's "floja" is read as
+  "the pair the engine cannot serve" — ML Kit exposes no per-pair
+  quality signal, so unavailability/failure is the only trigger.
+  Targets offered: the shipped UI locales plus Chinese
+  (Simplified, `zh-CN` — the label says Simplified, whatever the
+  platform locale data calls plain "zh"), Japanese and Korean.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
   `MAX_CUES = 500`) and persisted at session end by
   `SubtitleSessionStore`: the sidecar
@@ -742,7 +753,8 @@ device-verified — **discipline only** at that layer.
 
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
-`OnDeviceSubtitleTranslatorTest`, `SubtitleHoldPolicyTest`,
+`OnDeviceSubtitleTranslatorTest`, `SubtitlePivotPolicyTest`,
+`SubtitleHoldPolicyTest`,
 `SubtitleHoldTranslationTest`, `SubtitleSessionSourcePolicyTest`,
 `SubtitleModelGateTest`, `SubtitleSessionStoreTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
