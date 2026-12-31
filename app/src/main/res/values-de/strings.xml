@@ -84,6 +84,17 @@
     <string name="subs_gate_download_failed">Der Modell-Download wurde nicht abgeschlossen, die Untertitel wurden nicht gestartet</string>
     <string name="subs_gate_download_busy">Ein anderer Modell-Download läuft bereits. Warten Sie, bis er abgeschlossen ist, und versuchen Sie es dann erneut.</string>
     <string name="subs_gate_current_model">das aktuelle Modell</string>
+    <string name="subs_packs_title">Heruntergeladene Übersetzungspakete</string>
+    <string name="subs_packs_desc">Übersetzungspakete werden bei der ersten Verwendung heruntergeladen. Das Entfernen eines Pakets gibt seinen Speicherplatz frei; es wird bei Bedarf erneut heruntergeladen.</string>
+    <string name="subs_packs_loading">Wird geladen…</string>
+    <string name="subs_packs_empty">Noch keine Übersetzungspakete heruntergeladen.</string>
+    <string name="subs_packs_error">Die heruntergeladenen Pakete konnten auf diesem Gerät nicht aufgelistet werden.</string>
+    <string name="subs_packs_delete">Löschen</string>
+    <string name="subs_packs_delete_title">Dieses Paket löschen?</string>
+    <string name="subs_packs_delete_body">Das Paket %1$s wird von diesem Gerät entfernt. Es wird bei Bedarf erneut heruntergeladen.</string>
+    <string name="subs_packs_deleted">Paket entfernt</string>
+    <string name="subs_packs_delete_failed">Das Paket konnte nicht entfernt werden</string>
+    <string name="subs_packs_session_note">Pakete können nicht entfernt werden, solange eine Untertitel-Sitzung läuft.</string>
     <string name="subtitle_translation_downloading">Übersetzungsmodell wird heruntergeladen…</string>
     <string name="subtitle_translation_ready">Übersetzungsmodell bereit</string>
     <string name="subtitle_translation_download_failed">Das Übersetzungsmodell konnte nicht heruntergeladen werden; die Untertitel bleiben in der Originalsprache</string>

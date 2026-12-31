@@ -186,6 +186,7 @@ class LiveSubtitleService : Service() {
     private fun startSubtitleSession() {
         if (mSessionActive) return
         mSessionActive = true
+        isSessionActive = true
         mSessionGeneration++
 
         initNative(this)
@@ -219,6 +220,7 @@ class LiveSubtitleService : Service() {
         // dismantle it.
         if (!mSessionActive) return
         mSessionActive = false
+        isSessionActive = false
         mSessionGeneration++
         // Session stop: cues still inside their presentation hold
         // belong to the session record even though they will never
@@ -1106,6 +1108,18 @@ class LiveSubtitleService : Service() {
         private const val TAG = "LiveSubtitleService"
         const val ACTION_START = "com.marodriguezd.auratranscribe.START_SUBTITLES"
         const val ACTION_STOP = "com.marodriguezd.auratranscribe.STOP_SUBTITLES"
+
+        /**
+         * Whether a subtitle session is running, mirrored from the
+         * session's own start/stop for readers in other components:
+         * the pack management surface on the start screen gates its
+         * deletions on it (Pieza 6b), so a pack is never deleted
+         * from under a live session. Written only where the session
+         * itself flips its state; read-only everywhere else.
+         */
+        @Volatile
+        var isSessionActive: Boolean = false
+            private set
         private const val CHANNEL_ID = "LiveSubtitlesChannel"
         private const val NOTIFICATION_ID = 12345
 

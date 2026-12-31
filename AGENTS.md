@@ -736,6 +736,22 @@ device-verified — **discipline only** at that layer.
   Targets offered: the shipped UI locales plus Chinese
   (Simplified, `zh-CN` — the label says Simplified, whatever the
   platform locale data calls plain "zh"), Japanese and Korean.
+- Downloaded translation packs are manageable on the subtitle
+  start screen (Pieza 6b; grill T4): the screen lists the language
+  packs ML Kit holds on the device and deletes them one by one,
+  behind a confirmation, through `RemoteModelManager` behind the
+  `SubtitlePackStore` seam — `SubtitlePackPolicy` decides what is
+  listed (only languages the subtitle engine can serve) and when
+  a deletion may run (never while a session is active: the
+  surface declares the block, and model files are never pulled
+  from under the session's own translator instance). ML Kit
+  stores one model per language, so the management unit is the
+  language pack: deleting a language removes it for every pair
+  that uses it, and it downloads again on the next first use
+  through the translator's existing path. Both API classes ship
+  in the already-pinned artifacts (`TranslateRemoteModel` in
+  translate 17.0.3, `RemoteModelManager` in its transitive
+  mlkit-common 18.11.0), so the surface needs no new dependency.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
   `MAX_CUES = 500`) and persisted at session end by
   `SubtitleSessionStore`: the sidecar
@@ -756,7 +772,8 @@ device-verified — **discipline only** at that layer.
 `OnDeviceSubtitleTranslatorTest`, `SubtitlePivotPolicyTest`,
 `SubtitleHoldPolicyTest`,
 `SubtitleHoldTranslationTest`, `SubtitleSessionSourcePolicyTest`,
-`SubtitleModelGateTest`, `SubtitleSessionStoreTest`,
+`SubtitleModelGateTest`, `SubtitlePackPolicyTest`,
+`SubtitleSessionStoreTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 

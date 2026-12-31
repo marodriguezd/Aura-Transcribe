@@ -84,6 +84,17 @@
     <string name="subs_gate_download_failed">Le téléchargement du modèle ne s\'est pas terminé, les sous-titres n\'ont donc pas démarré</string>
     <string name="subs_gate_download_busy">Un autre téléchargement de modèle est déjà en cours. Attendez qu\'il se termine, puis réessayez.</string>
     <string name="subs_gate_current_model">le modèle actuel</string>
+    <string name="subs_packs_title">Packs de traduction téléchargés</string>
+    <string name="subs_packs_desc">Les packs de traduction se téléchargent à la première utilisation. Supprimer un pack libère son espace ; il se retéléchargera la prochaine fois qu\'il sera nécessaire.</string>
+    <string name="subs_packs_loading">Chargement…</string>
+    <string name="subs_packs_empty">Aucun pack de traduction téléchargé pour le moment.</string>
+    <string name="subs_packs_error">Impossible de lister les packs téléchargés sur cet appareil.</string>
+    <string name="subs_packs_delete">Supprimer</string>
+    <string name="subs_packs_delete_title">Supprimer ce pack ?</string>
+    <string name="subs_packs_delete_body">Le pack %1$s sera supprimé de cet appareil. Il se retéléchargera la prochaine fois qu\'il sera nécessaire.</string>
+    <string name="subs_packs_deleted">Pack supprimé</string>
+    <string name="subs_packs_delete_failed">Le pack n\'a pas pu être supprimé</string>
+    <string name="subs_packs_session_note">Les packs ne peuvent pas être supprimés pendant qu\'une session de sous-titres est en cours.</string>
     <string name="subtitle_translation_downloading">Téléchargement du modèle de traduction…</string>
     <string name="subtitle_translation_ready">Modèle de traduction prêt</string>
     <string name="subtitle_translation_download_failed">Impossible de télécharger le modèle de traduction ; les sous-titres restent dans la langue d\'origine</string>

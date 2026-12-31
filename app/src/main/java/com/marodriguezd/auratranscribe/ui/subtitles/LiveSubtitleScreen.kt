@@ -55,9 +55,10 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 /**
  * The subtitle screen's render state: the two language pickers (tags
  * and their display labels, built by the activity exactly as the old
- * spinners built them) and whether a finished session's .srt waits to
- * be saved. The activity owns the state and every action;
- * [LiveSubtitleScreen] only renders.
+ * spinners built them), whether a finished session's .srt waits to
+ * be saved, the model gate's dialog face and the downloaded
+ * translation packs' management face. The activity owns the state
+ * and every action; [LiveSubtitleScreen] only renders.
  */
 data class LiveSubtitleState(
     val sourceTags: List<String> = emptyList(),
@@ -68,6 +69,7 @@ data class LiveSubtitleState(
     val targetIndex: Int = 0,
     val srtAvailable: Boolean = false,
     val modelGate: SubtitleGateUi? = null,
+    val packs: SubtitlePacksUi? = null,
 )
 
 /**
@@ -85,6 +87,29 @@ data class SubtitleGateUi(
     val modelLabel: String,
     val activeModelName: String,
     val downloading: Boolean = false,
+)
+
+/**
+ * The downloaded translation packs' face (Pieza 6b): the entries
+ * the store currently holds, resolved by the activity (the policy
+ * filtered the store's raw report; the labels are the pickers'
+ * language names). [loading] with no entries is the first read;
+ * [failed] with no entries is the store's unreadable state — with
+ * entries present, a failed refresh simply keeps the last list.
+ * [sessionActive] disables the delete actions and shows the
+ * session note: a pack is never deleted from under a live session.
+ */
+data class SubtitlePacksUi(
+    val entries: List<SubtitlePackEntryUi> = emptyList(),
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+    val sessionActive: Boolean = false,
+)
+
+/** One downloaded pack's row: its language code and display name. */
+data class SubtitlePackEntryUi(
+    val code: String,
+    val label: String,
 )
 
 /** Which of the screen's two language pickers is open, if any. */
@@ -114,9 +139,11 @@ fun LiveSubtitleScreen(
     onGateActivate: () -> Unit,
     onGateContinueBatch: () -> Unit,
     onGateDismiss: () -> Unit,
+    onDeletePack: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var picker by remember { mutableStateOf<SubtitlePicker?>(null) }
+    var packPendingDelete by remember { mutableStateOf<SubtitlePackEntryUi?>(null) }
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
@@ -178,6 +205,65 @@ fun LiveSubtitleScreen(
                             onClick = { picker = SubtitlePicker.TARGET },
                             modifier = Modifier.padding(top = 8.dp),
                         )
+                    }
+                }
+            }
+            val packs = state.packs
+            if (packs != null) {
+                item {
+                    AuraSurface(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        tier = AuraSurfaceTier.MonolithFlow,
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.subs_packs_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.subs_packs_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                            )
+                            when {
+                                packs.entries.isNotEmpty() -> {
+                                    for (entry in packs.entries) {
+                                        PackRow(
+                                            entry = entry,
+                                            deleteEnabled = !packs.sessionActive,
+                                            onDelete = { packPendingDelete = entry },
+                                        )
+                                    }
+                                    if (packs.sessionActive) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.subs_packs_session_note
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color =
+                                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(top = 8.dp),
+                                        )
+                                    }
+                                }
+                                packs.loading -> Text(
+                                    text = stringResource(R.string.subs_packs_loading),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                packs.failed -> Text(
+                                    text = stringResource(R.string.subs_packs_error),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                else -> Text(
+                                    text = stringResource(R.string.subs_packs_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -250,6 +336,72 @@ fun LiveSubtitleScreen(
             onDismiss = onGateDismiss,
         )
     }
+    val packPending = packPendingDelete
+    if (packPending != null) {
+        PackDeleteDialog(
+            entry = packPending,
+            onConfirm = {
+                packPendingDelete = null
+                onDeletePack(packPending.code)
+            },
+            onDismiss = { packPendingDelete = null },
+        )
+    }
+}
+
+/** One downloaded pack's row: its language name and the delete
+ *  action on a 48 dp row, in the pickers' register. The action is
+ *  disabled while a session is active (the card's note says why). */
+@Composable
+private fun PackRow(
+    entry: SubtitlePackEntryUi,
+    deleteEnabled: Boolean,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = entry.label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        AuraTextButton(onClick = onDelete, enabled = deleteEnabled) {
+            Text(stringResource(R.string.subs_packs_delete))
+        }
+    }
+}
+
+/** The pack deletion's confirmation, in the house dialog's shape
+ *  (the dictionary's delete dialog): the pack is named, the
+ *  consequence is stated — it leaves the device and downloads
+ *  again on the next first use — and nothing happens until the
+ *  confirm tap. */
+@Composable
+private fun PackDeleteDialog(
+    entry: SubtitlePackEntryUi,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AuraDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.subs_packs_delete_title)) },
+        text = {
+            Text(stringResource(R.string.subs_packs_delete_body, entry.label))
+        },
+        confirmButton = {
+            AuraTextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.subs_packs_delete))
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 /** The old spinner's face: the selected label and the drop-down arrow
@@ -584,6 +736,13 @@ private fun LiveSubtitleScreenPreviewContent() {
             targetLabels = labels,
             targetIndex = 1,
             srtAvailable = true,
+            packs = SubtitlePacksUi(
+                entries = listOf(
+                    SubtitlePackEntryUi("en", "English"),
+                    SubtitlePackEntryUi("es", "Español"),
+                ),
+                loading = false,
+            ),
         ),
         advancedCommands = null,
         onSourceSelected = {},
@@ -598,5 +757,6 @@ private fun LiveSubtitleScreenPreviewContent() {
         onGateActivate = {},
         onGateContinueBatch = {},
         onGateDismiss = {},
+        onDeletePack = {},
     )
 }
