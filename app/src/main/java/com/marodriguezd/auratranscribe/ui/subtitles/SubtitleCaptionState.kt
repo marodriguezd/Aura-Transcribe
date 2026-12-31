@@ -6,22 +6,22 @@ package com.marodriguezd.auratranscribe.ui.subtitles
  * calls.
  *
  * The snapshot carries the **visible window only**: the service has
- * already run every decision that produces it — the stabilizer
- * (`SubtitleDisplayStabilizer`), the committed/segment buffers, the
- * `CaptionWindow` offset math and the max-lines overflow cut — exactly
- * as it does today before touching the view. The composable windows
- * nothing and stabilizes nothing; it renders [text] and marks the
- * not-yet-final tail. That is what keeps the stabilizer the single
- * source of what is shown: there is no second implementation of its
- * decisions inside the composition to drift from it.
+ * already run every decision that produces it — the presentation
+ * hold (`SubtitleHoldPolicy`), the committed/segment buffers, the
+ * `CaptionWindow` offset math and the max-lines overflow cut —
+ * exactly as it does today before touching the view. The composable
+ * windows nothing and stabilizes nothing; it renders [text] and
+ * marks the not-yet-final tail. That is what keeps the service the
+ * single source of what is shown: there is no second implementation
+ * of its decisions inside the composition to drift from it.
  *
  * [partialTailStart] is the index into [text] where the partial tail
  * begins — the same range the service once painted with a
  * `ForegroundColorSpan`. What the range *means* never changed; how
  * it is marked did, with the visual phase (DV-6.9): the tail now
  * renders in the house mint (the colour scheme's `secondary`)
- * instead of at the reduced alpha of
- * `SubtitleDisplayStabilizer.withPartialAlpha`. `-1` (or any value
+ * instead of at the reduced alpha the View-era stabilizer once
+ * applied. `-1` (or any value
  * outside the text) means everything visible is final. The status
  * lines (waiting for audio, the localised problem line) are plain
  * snapshots with no tail: the adapter picks the string, as the

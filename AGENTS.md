@@ -697,8 +697,14 @@ device-verified — **discipline only** at that layer.
 - Translation is optional and on-device (ML Kit): it reads the
   `subtitle_translation_target` marker (never `model_translate`) and runs
   through the `SubtitleTranslator` interface with a serial FIFO queue and
-  an LRU cache, falling back to the original text whenever the engine
-  reports unavailability. The engine is `OnDeviceSubtitleTranslator`
+  an LRU cache. Closed sentences enter the same presentation hold as the
+  untranslated regime (`SubtitleHoldPolicy`) as not-ready cues and publish only when their translation
+  lands — the original text is **never** shown in place of a
+  translation, not even when the engine reports unavailability: past
+  the delay plus its grace the cue stays held until the translation
+  arrives, and only a declared engine failure (or a job that cannot
+  enter the full queue) retires the cue unpublished, its original text
+  kept in the session cue log only. The engine is `OnDeviceSubtitleTranslator`
   (ML Kit behind the `MlKitTranslationBackend` seam): language packs
   download per pair on first use through Play Services and translation
   then runs offline; the subtitle screen pre-warms the selected pair
@@ -713,8 +719,8 @@ device-verified — **discipline only** at that layer.
 
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
-`OnDeviceSubtitleTranslatorTest`, `SubtitleDisplayStabilizerTest`,
-`SubtitlePartialPolicyTest`,
+`OnDeviceSubtitleTranslatorTest`, `SubtitleHoldPolicyTest`,
+`SubtitleHoldTranslationTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 

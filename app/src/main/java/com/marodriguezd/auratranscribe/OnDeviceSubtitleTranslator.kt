@@ -16,9 +16,9 @@ import java.util.HashSet
  * (through Google Play Services); translation itself then runs fully
  * on-device and offline. While a pack is downloading — or when the
  * engine is unavailable or a pair has failed — every request reports
- * unavailability and `LiveSubtitleService` keeps showing the
- * original-language subtitles: translation never blocks the caption
- * pipeline.
+ * unavailability; the subtitle service holds the affected sentences
+ * back and retires them unpublished rather than ever showing the
+ * original-language text in place of a translation.
  *
  * The pair bookkeeping (downloaded / downloading / failed sets and
  * the session generation) lives in this class against the [Backend]
@@ -199,7 +199,7 @@ class OnDeviceSubtitleTranslator internal constructor(
             mClients[key] = created
             created
         } catch (t: Throwable) {
-            Log.w(TAG, "Failed to create translator for " + key + "; showing original", t)
+            Log.w(TAG, "Failed to create translator for " + key + "", t)
             mFailed.add(key)
             if (callback != null) {
                 callback.onUnavailable()
@@ -267,7 +267,7 @@ class OnDeviceSubtitleTranslator internal constructor(
             } else {
                 Log.w(
                     TAG,
-                    "Language pack download failed for " + key + "; showing original",
+                    "Language pack download failed for " + key + "",
                     error
                 )
                 for (failure in waiters.failures) {
@@ -289,7 +289,7 @@ class OnDeviceSubtitleTranslator internal constructor(
             if (error == null && translated != null) {
                 callback.onSuccess(translated)
             } else {
-                Log.w(TAG, "Translation failed for " + key + "; showing original", error)
+                Log.w(TAG, "Translation failed for " + key + "", error)
                 callback.onUnavailable()
                 callback.onFailure(
                     error ?: IllegalStateException("Translation failed for " + key)
