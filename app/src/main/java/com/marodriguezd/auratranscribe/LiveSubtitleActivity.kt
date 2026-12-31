@@ -1,11 +1,14 @@
 package com.marodriguezd.auratranscribe
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
@@ -20,7 +23,9 @@ import androidx.compose.runtime.setValue
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.subtitles.LiveSubtitleScreen
 import com.marodriguezd.auratranscribe.ui.subtitles.LiveSubtitleState
+import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleGateUi
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -28,20 +33,40 @@ import java.util.Locale
 
 /**
  * The live-subtitles start screen: the source-language and
- * translation pickers, the start flow (overlay permission, then the
- * MediaProjection consent whose result starts [LiveSubtitleService]),
- * the offer to save the last session's .srt, and the advanced
- * PROJECT_MEDIA help. The activity owns the picker state, the flow
- * state and every action; [LiveSubtitleScreen] only renders. The
- * subtitle pipeline itself — service, capture, translation — is
- * untouched: the service is started with the same intent, action and
- * extras as before.
+ * translation pickers, the start flow (the model gate, the overlay
+ * permission, then the MediaProjection consent whose result starts
+ * [LiveSubtitleService]), the offer to save the last session's .srt,
+ * and the advanced PROJECT_MEDIA help. The activity owns the picker
+ * state, the flow state and every action; [LiveSubtitleScreen] only
+ * renders. The subtitle pipeline itself — service, capture,
+ * translation — is untouched: the service is started with the same
+ * intent, action and extras as before.
+ *
+ * The model gate (live-subtitles design, Pieza 5) runs first in the
+ * start flow: [SubtitleModelGate] evaluates the installed models
+ * and the `active_model` marker, and any state but READY is
+ * explained and resolved inside the flow — download and/or activate
+ * the Nemotron through [ModelDownloadService], or continue in batch
+ * on the active model with that regime declared — before any system
+ * permission is asked for. A gate download the user hides detaches
+ * the flow from it; the download itself keeps its own notification
+ * and is never cancelled from here.
  */
 class LiveSubtitleActivity : AppCompatActivity() {
     private lateinit var projectionManager: MediaProjectionManager
     private var prewarmTranslator: OnDeviceSubtitleTranslator? = null
     private var waitingForOverlayPermission = false
     private var projectionStarted = false
+
+    /** A gate job (download and/or activation) this flow waits on. */
+    private var pendingGateJob = false
+
+    /**
+     * The gate download flavor parked behind the notification
+     * permission request: true = download and activate, false =
+     * download only, null = nothing parked.
+     */
+    private var pendingGateDownloadActivate: Boolean? = null
 
     private var state by mutableStateOf(LiveSubtitleState())
     private var advancedCommands by mutableStateOf<Pair<String, String>?>(null)
@@ -68,6 +93,49 @@ class LiveSubtitleActivity : AppCompatActivity() {
             if (uri != null) writeStoredSrtTo(uri)
         }
 
+    /**
+     * The gate's ear on the download service: while this flow waits
+     * on a Nemotron job, its terminal states settle the wait — DONE
+     * re-evaluates the gate (and continues the flow when READY),
+     * ERROR/CANCELLED surface the failure and start nothing.
+     */
+    private val gateDownloadListener = ModelDownloadService.Listener { snapshot ->
+        if (!pendingGateJob) return@Listener
+        if (snapshot.modelKey != ModelLanguageGrades.NEMOTRON) return@Listener
+        when (snapshot.status) {
+            ModelDownloadService.Status.DONE -> {
+                pendingGateJob = false
+                onGateJobSettled(success = true)
+            }
+            ModelDownloadService.Status.ERROR,
+            ModelDownloadService.Status.CANCELLED -> {
+                pendingGateJob = false
+                onGateJobSettled(success = false)
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * MainActivity's notification-permission step, mirrored for the
+     * gate's downloads: the permission is asked for first, and the
+     * download starts when the answer returns — granted or not (a
+     * denial is announced; the download runs without its progress
+     * notification, as the first-run flow does).
+     */
+    private val gateNotificationPermissionLauncher: ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            val activate = pendingGateDownloadActivate
+                ?: return@registerForActivityResult
+            pendingGateDownloadActivate = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && result[Manifest.permission.POST_NOTIFICATIONS] == false
+            ) {
+                UiNotify.longToast(this, getString(R.string.debug_model_notification_denied))
+            }
+            startGateDownloadNow(activate)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -76,11 +144,24 @@ class LiveSubtitleActivity : AppCompatActivity() {
         // is in the system overlay settings, or while the screen-capture
         // consent is up): without it onResume would never resume the pending
         // overlay wait, and the projection consent could be launched twice.
+        var restoredGateName: String? = null
+        var restoredGateDownloading = false
         if (savedInstanceState != null) {
             waitingForOverlayPermission =
                 savedInstanceState.getBoolean(STATE_WAITING_OVERLAY, false)
             projectionStarted =
                 savedInstanceState.getBoolean(STATE_PROJECTION_STARTED, false)
+            pendingGateJob =
+                savedInstanceState.getBoolean(STATE_GATE_JOB_PENDING, false)
+            pendingGateDownloadActivate =
+                when (savedInstanceState.getString(STATE_GATE_DOWNLOAD_FLAVOR)) {
+                    FLAVOR_ACTIVATE -> true
+                    FLAVOR_PLAIN -> false
+                    else -> null
+                }
+            restoredGateName = savedInstanceState.getString(STATE_GATE)
+            restoredGateDownloading =
+                savedInstanceState.getBoolean(STATE_GATE_DOWNLOADING, false)
         }
 
         projectionManager =
@@ -102,6 +183,21 @@ class LiveSubtitleActivity : AppCompatActivity() {
                 targetTags.indexOf(SubtitlePrefs.getTranslationTarget(this)),
             ),
         )
+        val gateName = restoredGateName
+        if (gateName != null) {
+            val gate = runCatching {
+                SubtitleModelGate.State.valueOf(gateName)
+            }.getOrNull()
+            if (gate != null && gate != SubtitleModelGate.State.READY) {
+                showModelGate(gate)
+                if (restoredGateDownloading) {
+                    state = state.copy(
+                        modelGate = state.modelGate?.copy(downloading = true)
+                    )
+                }
+            }
+        }
+        ModelDownloadService.addListener(gateDownloadListener)
         setContent {
             AuraTheme {
                 LiveSubtitleScreen(
@@ -114,6 +210,20 @@ class LiveSubtitleActivity : AppCompatActivity() {
                     onAdvancedClick = { showSubsAdvancedDialog() },
                     onCopyAllowCommand = { copyAllowCommand() },
                     onAdvancedDismiss = { advancedCommands = null },
+                    onGateDownloadAndActivate = { startGateDownload(activate = true) },
+                    onGateDownloadOnly = { startGateDownload(activate = false) },
+                    onGateActivate = { startGateDownload(activate = true) },
+                    onGateContinueBatch = {
+                        hideModelGate()
+                        continueSubtitleFlow()
+                    },
+                    onGateDismiss = {
+                        // Detach this flow from any gate job still
+                        // running: the download keeps its own
+                        // notification and is not cancelled.
+                        pendingGateJob = false
+                        hideModelGate()
+                    },
                 )
             }
         }
@@ -186,9 +296,36 @@ class LiveSubtitleActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_WAITING_OVERLAY, waitingForOverlayPermission)
         outState.putBoolean(STATE_PROJECTION_STARTED, projectionStarted)
+        outState.putString(STATE_GATE, state.modelGate?.gateState?.name)
+        outState.putBoolean(
+            STATE_GATE_DOWNLOADING, state.modelGate?.downloading == true
+        )
+        outState.putBoolean(STATE_GATE_JOB_PENDING, pendingGateJob)
+        outState.putString(
+            STATE_GATE_DOWNLOAD_FLAVOR,
+            when (pendingGateDownloadActivate) {
+                true -> FLAVOR_ACTIVATE
+                false -> FLAVOR_PLAIN
+                null -> null
+            },
+        )
     }
 
     private fun beginSubtitleFlow() {
+        // The model gate runs before everything else in the flow:
+        // a state that is not READY is explained and resolved here,
+        // inside the flow, instead of surfacing later as a session
+        // with no engine or on the wrong pipeline.
+        val gate = evaluateModelGate()
+        if (gate != SubtitleModelGate.State.READY) {
+            showModelGate(gate)
+            return
+        }
+        continueSubtitleFlow()
+    }
+
+    /** The pre-gate start flow, unchanged: overlay, then consent. */
+    private fun continueSubtitleFlow() {
         if (Settings.canDrawOverlays(this)) {
             startProjection()
         } else if (RestrictedSettingsGuide.showIfNeeded(
@@ -206,6 +343,176 @@ class LiveSubtitleActivity : AppCompatActivity() {
         } else {
             waitingForOverlayPermission = true
             openOverlaySettings()
+        }
+    }
+
+    // --- The model gate (Pieza 5) ---------------------------------
+
+    /** The gate's verdict over the models directory and the marker. */
+    private fun evaluateModelGate(): SubtitleModelGate.State {
+        val active = MarkerFileHelper.readString(
+            this, MarkerStore.ACTIVE_MODEL, ""
+        ) ?: ""
+        return SubtitleModelGate.evaluate(
+            ModelDownloadCatalog.entries(), installedModelSizes(), active
+        )
+    }
+
+    /** The models directory as file name → length (`.gguf` only,
+     *  the listing [ModelPacks.pieceState] judges), gathered the
+     *  way ModelsActivity gathers it. */
+    private fun installedModelSizes(): Map<String, Long> {
+        val sizes = HashMap<String, Long>()
+        val files = File(filesDir, "models").listFiles { _, name ->
+            name.lowercase(Locale.ROOT).endsWith(".gguf")
+        }
+        if (files != null) {
+            for (file in files) sizes[file.name] = file.length()
+        }
+        return sizes
+    }
+
+    /** The house size format (MainActivity's): decimal MB, rounded. */
+    private fun formatModelSize(bytes: Long): String =
+        Math.round(bytes / 1_000_000.0).toString() + " MB"
+
+    private fun showModelGate(gate: SubtitleModelGate.State) {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON)
+            ?: return
+        state = state.copy(
+            modelGate = SubtitleGateUi(
+                gateState = gate,
+                modelName = entry.displayName,
+                modelLabel = entry.displayName + " · " + formatModelSize(entry.sizeBytes),
+                activeModelName = ModelAvailability.activeModelDisplayName(filesDir)
+                    ?: getString(R.string.subs_gate_current_model),
+            )
+        )
+    }
+
+    private fun hideModelGate() {
+        state = state.copy(modelGate = null)
+    }
+
+    private fun setGateDownloading() {
+        state = state.copy(
+            modelGate = state.modelGate?.copy(downloading = true)
+        )
+    }
+
+    /**
+     * Starts the gate's download offers — and the activation offer,
+     * which rides the same service entry: for an installed file the
+     * job verifies it in place and completes without downloading
+     * (the service's verified-install short-circuit), then writes
+     * `active_model`. A job already running is joined when it is the
+     * Nemotron's and refused with an explanation when it is another
+     * model's: the service runs one download at a time.
+     */
+    private fun startGateDownload(activate: Boolean) {
+        val snapshot = ModelDownloadService.snapshot()
+        if (snapshot.isActive) {
+            if (snapshot.modelKey == ModelLanguageGrades.NEMOTRON) {
+                pendingGateJob = true
+                setGateDownloading()
+            } else {
+                UiNotify.shortToast(
+                    this, getString(R.string.subs_gate_download_busy)
+                )
+            }
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingGateDownloadActivate = activate
+            gateNotificationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+            )
+            return
+        }
+        startGateDownloadNow(activate)
+    }
+
+    private fun startGateDownloadNow(activate: Boolean) {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON)
+            ?: return
+        pendingGateJob = true
+        setGateDownloading()
+        if (activate) {
+            ModelDownloadService.startDownloadAndActivate(
+                this, entry.key, entry.displayName
+            )
+        } else {
+            ModelDownloadService.startDownload(this, entry.key, entry.displayName)
+        }
+    }
+
+    /**
+     * A gate job this flow waited on has settled. Failure is
+     * announced and starts nothing — the user stays on this screen
+     * and can try again. Success re-evaluates the gate: READY
+     * continues the start flow; anything else (a download-only job
+     * lands on the activation offer) is presented as it now stands.
+     */
+    private fun onGateJobSettled(success: Boolean) {
+        if (isFinishing || isDestroyed) return
+        if (!success) {
+            hideModelGate()
+            UiNotify.shortToast(
+                this, getString(R.string.subs_gate_download_failed)
+            )
+            return
+        }
+        // An activation only wrote the marker: release an idle
+        // engine so the session loads the model the marker now
+        // names instead of the one a warm process loaded earlier.
+        // Best effort — a busy engine keeps its model for now, and
+        // the marker rules from its next load on.
+        AsrEngineBridge.unloadIfIdle()
+        val gate = evaluateModelGate()
+        if (gate == SubtitleModelGate.State.READY) {
+            hideModelGate()
+            continueSubtitleFlow()
+        } else {
+            showModelGate(gate)
+        }
+    }
+
+    /**
+     * The listener only sees publishes made while it is registered;
+     * a job that settled across a recreation is reconciled here
+     * against the service's current snapshot.
+     */
+    private fun reconcileGateJob() {
+        if (!pendingGateJob) return
+        val snapshot = ModelDownloadService.snapshot()
+        if (snapshot.isActive) return
+        if (snapshot.modelKey == ModelLanguageGrades.NEMOTRON) {
+            when (snapshot.status) {
+                ModelDownloadService.Status.DONE -> {
+                    pendingGateJob = false
+                    onGateJobSettled(success = true)
+                }
+                ModelDownloadService.Status.ERROR,
+                ModelDownloadService.Status.CANCELLED -> {
+                    pendingGateJob = false
+                    onGateJobSettled(success = false)
+                }
+                else -> Unit
+            }
+        } else if (snapshot.status == ModelDownloadService.Status.IDLE) {
+            // The job is gone without a trace (the process died
+            // with it): drop the wait and present the gate as it
+            // now stands.
+            pendingGateJob = false
+            val gate = evaluateModelGate()
+            if (gate == SubtitleModelGate.State.READY) {
+                hideModelGate()
+            } else {
+                showModelGate(gate)
+            }
         }
     }
 
@@ -245,6 +552,8 @@ class LiveSubtitleActivity : AppCompatActivity() {
         // service stores its .srt when a session ends, and this screen is
         // where the user comes back to afterwards.
         state = state.copy(srtAvailable = SubtitleSrtStore.hasSession(this))
+
+        reconcileGateJob()
 
         if (waitingForOverlayPermission) {
             waitingForOverlayPermission = false
@@ -319,6 +628,7 @@ class LiveSubtitleActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ModelDownloadService.removeListener(gateDownloadListener)
         val translator = prewarmTranslator
         if (translator != null) {
             translator.cancelAll()
@@ -378,5 +688,11 @@ class LiveSubtitleActivity : AppCompatActivity() {
         private const val TAG = "LiveSubtitleActivity"
         private const val STATE_WAITING_OVERLAY = "state_waiting_overlay_permission"
         private const val STATE_PROJECTION_STARTED = "state_projection_started"
+        private const val STATE_GATE = "state_model_gate"
+        private const val STATE_GATE_DOWNLOADING = "state_model_gate_downloading"
+        private const val STATE_GATE_JOB_PENDING = "state_model_gate_job_pending"
+        private const val STATE_GATE_DOWNLOAD_FLAVOR = "state_model_gate_download_flavor"
+        private const val FLAVOR_ACTIVATE = "activate"
+        private const val FLAVOR_PLAIN = "plain"
     }
 }
