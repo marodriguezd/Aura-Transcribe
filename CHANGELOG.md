@@ -2,6 +2,36 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.5.0] - 2026-12-31 (versionCode 80)
+
+### Added
+- **Live subtitles, rebuilt around the closed
+  sentence.** A subtitle now appears complete,
+  once, after a short adjustable delay
+  (Automatic by default) that gives on-device
+  refinement its window; partials no longer
+  paint. With translation on, only the
+  translation is ever shown - a cue whose
+  translation fails is retired from the screen
+  and logged with its original - weak pairs
+  bridge through English with the detour
+  declared on the status line, and Chinese
+  (simplified), Japanese and Korean join the
+  target list. Downloaded language packs are
+  listed on the subtitle start screen and can
+  be deleted per language, never mid-session.
+- **Subtitle sessions land in History** with a
+  full sidecar transcript (text and cue
+  timings), an in-card expansion and an SRT
+  export; the session keeps its starting
+  language and gives a single notice if the
+  audio drifts to another.
+- **Wired start:** opening live subtitles
+  checks the streaming model first - a missing
+  or inactive Nemotron is offered for download
+  or activation in-flow, with the activation's
+  dictation consequence stated up front.
+
 ## [1.4.0] - 2026-12-27 (versionCode 79)
 
 ### Changed

@@ -469,8 +469,28 @@ android {
         // store and the packs serve only the
         // .litertlm artifact, GPU first with an
         // automatic CPU fallback and no selector.
-        versionCode = 79
-        versionName = "1.4.0"
+        // versionCode 80 = v1.5.0 (2026-12-31): the
+        // live-subtitles release. Subtitles stop
+        // painting word by word: each one waits for
+        // its sentence to close and appears complete,
+        // once, after a short adjustable delay that
+        // gives on-device refinement its window. With
+        // translation on, only the translation is
+        // ever shown - a cue whose translation fails
+        // is retired and logged with its original -
+        // weak pairs bridge through English with the
+        // detour declared, and Chinese (simplified),
+        // Japanese and Korean join the targets, with
+        // per-language pack management on the start
+        // screen. Sessions keep their starting
+        // language with a single drift notice, land
+        // in History with a full sidecar transcript
+        // and export to SRT, and starting a session
+        // is gated on the streaming model: missing or
+        // inactive Nemotron is offered in-flow, with
+        // activation's dictation consequence stated.
+        versionCode = 80
+        versionName = "1.5.0"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
