@@ -642,18 +642,11 @@ public class NeuroSymbolicHarnessTest {
     // underscore lookarounds never see the "no" inside the token.
     // The invariant these tests pin: the refinement may never
     // INTRODUCE the directive — a dictation that itself carries the
-    // token stays faithful and acceptable. (The rejection verdict
-    // is asserted behaviourally here — not accepted, deterministic
-    // text delivered — so this battery compiles and fails on the
-    // unfixed harness for the behavioural reason.)
+    // token stays faithful and acceptable.
 
     private static void assertDirectiveRejected(
             NeuroSymbolicHarness.PreResult p, String candidate) {
-        NeuroSymbolicHarness.VerificationResult res = post(candidate, p);
-        assertFalse("a candidate that introduces the prompt directive "
-                        + "must not be accepted",
-                res.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED);
-        assertEquals(p.deterministicFallbackText, res.finalText());
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_DIRECTIVE, p, candidate);
     }
 
     @Test

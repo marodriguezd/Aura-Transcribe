@@ -87,7 +87,8 @@ object NeuroSymbolicHarness {
         FALLBACK_NUMBERS,
         FALLBACK_NEGATION,
         FALLBACK_URL_EMAIL,
-        FALLBACK_ORDER
+        FALLBACK_ORDER,
+        FALLBACK_DIRECTIVE
     }
 
     class InvariantSnapshot(
@@ -196,6 +197,14 @@ object NeuroSymbolicHarness {
      *  and only there: it is added at local-prompt assembly time, never
      *  baked into a prompt body, so cloud requests never see it. */
     const val NO_THINK_DIRECTIVE: String = "/no_think"
+
+    /** The directive's bare identifier, the surface the postVerify
+     *  leak check matches: a generation echoing the directive can
+     *  surface it spaced ("/ no_think", the form measured on device),
+     *  so the check keys on the identifier itself, with or without
+     *  its slash. Derived from [NO_THINK_DIRECTIVE] so the two never
+     *  drift. */
+    private val NO_THINK_TOKEN: String = NO_THINK_DIRECTIVE.removePrefix("/")
 
     /** The user message of an injected prompt: when the body carries
      *  {@code ${output}} the transcript rides inside the rendered
@@ -585,6 +594,34 @@ object NeuroSymbolicHarness {
         candidate = stripConversationalPreamble(candidate).trim()
         if (!inv.originallyQuoted) candidate = stripSpuriousWrappingQuotes(candidate).trim()
         if (candidate.isEmpty()) return VerificationResult(fallback, Verdict.FALLBACK_EMPTY)
+
+        // The prompt's own control directive is never deliverable
+        // text. buildLocalPrompt ends every local system prompt with
+        // the directive — on the segmented route it lands right after
+        // the previous window's tail, carried as reading context —
+        // and a generation can open by echoing that tail: the context
+        // sentence with its full stop softened to a comma, then the
+        // directive itself, then the window's own refined text
+        // (measured on device, 2027-01-01: the directive delivered at
+        // the segmented seams of the Unamuno poem and of a long
+        // segmented dictation). Every other guard is blind to that
+        // shape: the segment-echo gate needs an unpunctuated
+        // candidate, the order guard needs two input sentences, the
+        // length band admits a sentence-sized echo, and the negation
+        // pattern's underscore lookarounds never see the "no" inside
+        // the token. Unlike an echo — the input's own words, a
+        // quality call the stage makes outside this verifier — the
+        // directive is prompt machinery the refinement INTRODUCES,
+        // so the ban sits here, with the other introduction
+        // invariants (dropped negations, corrupted numbers). A
+        // dictation that itself carries the token keeps it: the
+        // check is introduction, not presence. In voice-edit mode
+        // the selected text is source material too.
+        if (candidate.contains(NO_THINK_TOKEN)
+                && !cleanedInput.contains(NO_THINK_TOKEN)
+                && ctx?.selectedText?.contains(NO_THINK_TOKEN) != true) {
+            return VerificationResult(fallback, Verdict.FALLBACK_DIRECTIVE)
+        }
 
         if (hasDegenerateRepetitionLoop(candidate, cleanedInput)) {
             return VerificationResult(fallback, Verdict.FALLBACK_LOOP)
