@@ -768,6 +768,143 @@ object NeuroSymbolicHarness {
         return inputWords == extractLowerWords(candidate)
     }
 
+    /** Shortest closing run of the previous segment whose re-emission
+     *  at a candidate's head [isReadingContextEcho] calls an echo of
+     *  the reading context. Calibrated on the measured shapes
+     *  (device, 2027-01-01): the partial intra-sentence echo ran five
+     *  words («coche teníamos las piernas cansadas», behind one
+     *  regenerated lead word); shorter overlaps — a conjunction and a
+     *  noun, a stock closing phrase — are the ordinary texture of a
+     *  seam and stay below the gate. */
+    const val READING_CONTEXT_ECHO_MIN_WORDS: Int = 5
+
+    /**
+     * The reading-context echo gate, sibling of
+     * [isUnpunctuatedSegmentEcho]: whether a segmented candidate
+     * opens by re-emitting the closing words of the previous segment
+     * — the text the route itself handed the prompt as reading
+     * context — instead of its own window's text. Measured on device
+     * (2027-01-01, draft 1.5.0, D2): the segmented file route
+     * delivered whole sentences twice at the seams, the echoed close
+     * softened to a comma ahead of the window's own refined text,
+     * and once a five-word tail fragment behind a regenerated lead
+     * word («Al llegar al coche teníamos las piernas cansadas, El
+     * coche teníamos las piernas cansadas y esa hambre buena de las
+     * excursiones…»). The directive-carrying form of the same
+     * generation floors in [postVerify] (FALLBACK_DIRECTIVE, Pieza
+     * A); the token-free punctuated form is invisible to every
+     * standing guard — the segment echo gate needs an unpunctuated
+     * candidate, the order guard tolerates an extra head sentence,
+     * the length band admits a sentence-sized echo — and per-window
+     * verification never sees the context, by design: the verdict
+     * judges a window against its own text alone. Like its sibling
+     * this is a quality gate OUTSIDE [postVerify], consulted by the
+     * routes with the previous segment's deterministic text — the
+     * exact string the route put in the prompt: it does not pass or
+     * floor the window on the neighbour's invariants; it decides the
+     * window's refinement did not happen, so the window contributes
+     * its deterministic text and no word of the dictation is lost or
+     * repeated. Rejection, not trimming, for Pieza A's reason: a
+     * trimmed echo would launder the duplication into a silent
+     * delivery, and the floor is always available and always
+     * faithful.
+     *
+     * The match is on folded words ([extractFoldedWords]: the
+     * harness's lowercased tokens with diacritics stripped — the
+     * comparison basis of [preservesSentenceOrder]'s bags, because
+     * the ASR side often lacks the accents the refinement restores):
+     * the candidate must open — at its first word, or behind a
+     * single regenerated lead word, as the measured partial echo
+     * does — with a run of at least [READING_CONTEXT_ECHO_MIN_WORDS]
+     * words equal to the previous segment's CLOSING run of the same
+     * length. One exclusion keeps the gate faithful: when the
+     * window's own input opens with those same words, the dictation
+     * itself repeats across the seam and the candidate's head is its
+     * own text, not an echo — a genuine repetition is delivered,
+     * never floored.
+     */
+    @JvmStatic
+    fun isReadingContextEcho(
+        previousSegmentText: String?,
+        segmentInput: String?,
+        candidate: String?
+    ): Boolean {
+        if (previousSegmentText == null || candidate == null) return false
+        val previousWords = extractFoldedWords(previousSegmentText)
+        if (previousWords.size < READING_CONTEXT_ECHO_MIN_WORDS) return false
+        val candidateWords = extractFoldedWords(candidate)
+        if (candidateWords.size < READING_CONTEXT_ECHO_MIN_WORDS) return false
+        val inputWords = extractFoldedWords(segmentInput)
+        for (offset in 0..1) {
+            var run = Math.min(
+                candidateWords.size - offset, previousWords.size
+            )
+            while (run >= READING_CONTEXT_ECHO_MIN_WORDS) {
+                if (matchesClosingRun(candidateWords, offset, previousWords, run)
+                    && !opensWithSameWords(candidateWords, inputWords, offset + run)
+                ) {
+                    return true
+                }
+                run--
+            }
+        }
+        return false
+    }
+
+    /** Whether [candidateWords], read from [offset], reproduces the
+     *  closing [run] words of [previousWords] exactly. */
+    private fun matchesClosingRun(
+        candidateWords: List<String>,
+        offset: Int,
+        previousWords: List<String>,
+        run: Int
+    ): Boolean {
+        val previousStart = previousWords.size - run
+        for (k in 0 until run) {
+            if (candidateWords[offset + k] != previousWords[previousStart + k]) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /** Whether the first [count] words of [candidateWords] and
+     *  [inputWords] are the same words — the candidate's head is its
+     *  own window's head. */
+    private fun opensWithSameWords(
+        candidateWords: List<String>,
+        inputWords: List<String>,
+        count: Int
+    ): Boolean {
+        if (inputWords.size < count || candidateWords.size < count) return false
+        for (k in 0 until count) {
+            if (candidateWords[k] != inputWords[k]) return false
+        }
+        return true
+    }
+
+    /** The harness's word tokens ([extractLowerWords]) with
+     *  diacritics stripped, the folded comparison basis of
+     *  [isReadingContextEcho]: the previous segment's text is the
+     *  deterministic side, which may lack an accent the model's echo
+     *  restores (or carry one the echo drops), and neither may count
+     *  as a different word — the same ruling [wordBag] states for the
+     *  order guard. */
+    private fun extractFoldedWords(text: String?): List<String> {
+        val words = extractLowerWords(text)
+        if (words.isEmpty()) return words
+        val marks = Pattern.compile("\\p{M}+")
+        val folded = ArrayList<String>(words.size)
+        for (word in words) {
+            folded.add(
+                marks.matcher(
+                    Normalizer.normalize(word, Normalizer.Form.NFD)
+                ).replaceAll("")
+            )
+        }
+        return folded
+    }
+
     private fun containsSentencePunctuation(text: String): Boolean {
         for (c in text) {
             if (SENTENCE_PUNCTUATION.indexOf(c) >= 0) return true

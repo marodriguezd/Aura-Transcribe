@@ -859,7 +859,10 @@ class PostProcessor(
             val segVerified = NeuroSymbolicHarness.postVerify(
                     segGenerated, segPre, DictationContext.EMPTY, false)
             pieces.add(
-                    if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED) {
+                    if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
+                            && !NeuroSymbolicHarness.isReadingContextEcho(
+                                    previousSegmentText, segPre.cleanedText,
+                                    segVerified.finalText())) {
                         segVerified.finalText()
                     } else {
                         segPre.deterministicFallbackText
@@ -884,7 +887,10 @@ class PostProcessor(
      * and a window the verifier rejects — or whose accepted answer is
      * an unpunctuated echo of the window itself, which the per-window
      * quality gate ([NeuroSymbolicHarness.isUnpunctuatedSegmentEcho])
-     * catches and the whole-text detector structurally cannot —
+     * catches and the whole-text detector structurally cannot, or an
+     * echo of the reading context the window was assembled with,
+     * which the sibling gate
+     * ([NeuroSymbolicHarness.isReadingContextEcho], D2) catches —
      * contributes its deterministic text, exactly as a rejected whole
      * contributes the global fallback. If no window refines, the whole
      * dictation's deterministic text is returned: the route's floor is
@@ -1029,7 +1035,10 @@ class PostProcessor(
                         segGenerated, segPre, DictationContext.EMPTY, false)
                 if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
                         && !NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(
-                                segPre.cleanedText, segVerified.finalText())) {
+                                segPre.cleanedText, segVerified.finalText())
+                        && !NeuroSymbolicHarness.isReadingContextEcho(
+                                previousSegmentText, segPre.cleanedText,
+                                segVerified.finalText())) {
                     pieces.add(segVerified.finalText())
                     refined++
                 } else {
