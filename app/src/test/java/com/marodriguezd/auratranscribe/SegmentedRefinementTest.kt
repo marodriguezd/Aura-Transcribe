@@ -81,6 +81,144 @@ class SegmentedRefinementTest {
         assertFalse(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(window, ""))
     }
 
+    // The reading-context echo gate (harness level, D2)
+
+    @Test
+    fun readingContextGateFiresOnAFullSentenceEcho() {
+        // The device's first seam, without the directive: the window
+        // opens by re-emitting the previous segment's whole sentence,
+        // its close softened to a comma, ahead of its own text.
+        val previous = "Salimos de casa todavía de noche, con las mochilas " +
+            "hechas desde la víspera y el termo de café bien cerrado en el " +
+            "bolsillo lateral."
+        val window = "La carretera estaba vacía y el viaje se nos hizo corto " +
+            "entre la radio bajita y los planes que íbamos haciendo para la " +
+            "vuelta."
+        val candidate = "Salimos de casa todavía de noche, con las mochilas " +
+            "hechas desde la víspera y el termo de café bien cerrado en el " +
+            "bolsillo lateral, la carretera estaba vacía y el viaje se nos " +
+            "hizo corto entre la radio bajita y los planes que íbamos " +
+            "haciendo para la vuelta."
+        assertTrue(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, candidate)
+        )
+    }
+
+    @Test
+    fun readingContextGateFiresOnAPartialEchoBehindARegeneratedLeadWord() {
+        // The device's third seam, literal: the candidate opens with
+        // one regenerated word («El» for the tail's «al») and then
+        // the previous segment's closing five words, before its own
+        // window's text continues.
+        val previous = "La bajada la hicimos por la cara sur, que es más " +
+            "tendida y pasa por el robledal viejo, un bosque enorme donde " +
+            "la luz entra a manchas. Al llegar al coche teníamos las " +
+            "piernas cansadas"
+        val window = "y esa hambre buena de las excursiones, así que paramos " +
+            "en el pueblo, compramos pan recién hecho, queso curado y unas " +
+            "cerezas maduras."
+        val candidate = "El coche teníamos las piernas cansadas y esa " +
+            "hambre buena de las excursiones, así que paramos en el pueblo, " +
+            "compramos pan recién hecho, queso curado y unas cerezas maduras."
+        assertTrue(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, candidate)
+        )
+    }
+
+    @Test
+    fun readingContextGateFiresWhenTheCandidateIsOnlyTheEcho() {
+        val previous = "Guardé la cuerda y las provisiones en el bolsillo " +
+            "lateral de la mochila grande."
+        val window = "La primera hora es la más fácil y el cuerpo va fresco."
+        assertTrue(
+            NeuroSymbolicHarness.isReadingContextEcho(
+                previous, window,
+                "Guardé la cuerda y las provisiones en el bolsillo lateral " +
+                    "de la mochila grande."
+            )
+        )
+    }
+
+    @Test
+    fun readingContextGateFiresAcrossAnAccentTheEchoRestores() {
+        // The previous segment is the deterministic side and may lack
+        // an accent the model's echo restores: the comparison folds
+        // diacritics, as the order guard's bags do.
+        val previous = "bajamos la cuesta despacio detras del camion rojo " +
+            "de reparto"
+        val window = "y seguimos hasta el molino viejo que está junto al río."
+        val candidate = "Detrás del camión rojo de reparto, y seguimos " +
+            "hasta el molino viejo que está junto al río."
+        assertTrue(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, candidate)
+        )
+    }
+
+    @Test
+    fun readingContextGateStaysSilentOnAFaithfulRefinement() {
+        val previous = "La bajada la hicimos por la cara sur. Al llegar al " +
+            "coche teníamos las piernas cansadas"
+        val window = "y esa hambre buena de las excursiones, así que paramos " +
+            "en el pueblo, compramos pan recién hecho, queso curado y unas " +
+            "cerezas maduras."
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(
+                previous, window,
+                "Y esa hambre buena de las excursiones, así que paramos en " +
+                    "el pueblo, compramos pan recién hecho, queso curado y " +
+                    "unas cerezas maduras."
+            )
+        )
+    }
+
+    @Test
+    fun readingContextGateStaysSilentWhenTheDictationItselfRepeatsAcrossTheSeam() {
+        // The exclusion: the user dictated the clause twice across
+        // the cut, so the window's own input opens with the previous
+        // segment's closing words and the candidate's head is its own
+        // text — a genuine repetition is delivered, never floored.
+        val previous = "La bajada la hicimos por la cara sur. Al llegar al " +
+            "coche teníamos las piernas cansadas"
+        val window = "El coche teníamos las piernas cansadas y esa hambre " +
+            "buena de las excursiones."
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, window)
+        )
+    }
+
+    @Test
+    fun readingContextGateStaysSilentBelowTheWordFloor() {
+        // A four-word overlap is the ordinary texture of a seam, not
+        // the measured echo: the gate's floor is five words.
+        val previous = "Compramos las cestas de mimbre hechas a mano de " +
+            "toda la vida"
+        val window = "y después seguimos hasta el molino viejo que está " +
+            "junto al río."
+        val candidate = "De toda la vida, y después seguimos hasta el " +
+            "molino viejo que está junto al río."
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, candidate)
+        )
+    }
+
+    @Test
+    fun readingContextGateStaysSilentOnNullAndEmpty() {
+        val previous = "Salimos de casa todavía de noche con las mochilas hechas."
+        val window = "La carretera estaba vacía y el viaje se nos hizo corto."
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(null, window, window)
+        )
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, null)
+        )
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho(previous, window, "")
+        )
+        assertFalse(
+            NeuroSymbolicHarness.isReadingContextEcho("muy corto", window, window)
+        )
+    }
+
     // The refinement splitter (harness level)
 
     @Test
