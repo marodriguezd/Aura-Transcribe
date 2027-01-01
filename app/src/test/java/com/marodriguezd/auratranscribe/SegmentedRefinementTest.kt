@@ -515,6 +515,148 @@ class SegmentedRefinementTest {
         assertEquals("ok:" + expectedPieces.joinToString(" "), outcome)
     }
 
+    // D2 (device, 2027-01-01, draft 1.5.0): the segmented route
+    // delivered text DUPLICATED at the seams. The generation opens by
+    // re-emitting the tail of its own reading context — the previous
+    // window's text the prompt carries — with the echoed sentence's
+    // close softened to a comma, ahead of its own window's refined
+    // text. Per-window verification never sees that context (each
+    // window is verified standalone, by design), and no standing
+    // guard can see the shape: the segment echo gate needs an
+    // UNPUNCTUATED candidate, the order guard tolerates an extra head
+    // sentence, and the length band admits a sentence-sized echo.
+    // These two route tests are the reproduction: they drive the
+    // literal device shapes through the local stage and pin that no
+    // sentence is delivered twice, at any seam, the last included.
+
+    @Test
+    fun segmentedRouteNeverDeliversTheReadingContextTwice() {
+        val sentences = listOf(
+            "Salimos de casa todavía de noche con las mochilas hechas y el termo lleno.",
+            "La carretera estaba vacía y el aire olía a pino húmedo tras la lluvia.",
+            "Guardé la cuerda y las provisiones en el bolsillo lateral de la mochila.",
+            "La primera hora es la más fácil y el cuerpo va fresco bajo las botas.",
+            "Paramos junto a la fuente de piedra para beber y mirar el valle entero.",
+            "El sendero subía entre robles viejos y zarzas cargadas de moras maduras.",
+            "Al llegar al collado el viento soplaba fuerte y sujetamos bien las gorras.",
+            "Desde arriba se veía el pueblo entero con sus tejados rojos y la torre.",
+            "Bajamos por la ladera norte con cuidado porque las piedras resbalaban.",
+            "Comimos a la sombra de un castaño grande el pan y el queso del pueblo.",
+            "La vuelta se hizo larga y las piernas pesaban al caer la tarde dorada.",
+            "Guardamos las botas junto a la puerta y pusimos la ropa a secar dentro.",
+            "Antes de dormir repasamos el mapa y marcamos la ruta del día siguiente.",
+            "El silencio de la casa de piedra trajo un sueño profundo y tranquilo.",
+            "Al despertar el cielo estaba limpio y el aire quieto sobre los campos.",
+            "Cruzamos el puente de madera cuando el río bajaba crecido por la sierra.",
+            "La niebla cubría el puerto y apenas se veía el faro de la entrada.",
+            "Dejamos las bicicletas apoyadas contra el muro de la ermita del camino.",
+            "El perro del refugio nos siguió un trecho moviendo la cola entre piedras.",
+            "Compramos pan recién hecho y cerezas en el mercado de la plaza mayor.",
+            "La tormenta llegó al anochecer y tamborileaba fuerte sobre el tejado.",
+            "Encendimos la lámpara de aceite porque la luz del refugio titilaba.",
+            "El guarda del parque nos indicó el atajo que bordea el embalse quieto.",
+            "Las águilas giraban muy alto sobre el cortado cuando el sol apretaba.",
+            "Recogimos leña seca junto al arroyo para la estufa de la cabaña nueva.",
+            "El tren de la vuelta pasaba temprano por la estación del valle bajo.",
+            "Dormimos en literas estrechas con mantas gruesas de lana del refugio.",
+            "La mochila pequeña guardaba el mapa y la brújula y algo de fruta seca.",
+            "Al bajar al pueblo compramos sellos y postales en la tienda de siempre.",
+            "El camino de vuelta olía a leña y a cena temprana entre las casas.",
+            "Dejamos una nota en la puerta del refugio para los que vinieran detrás.",
+            "Y al llegar a casa colgamos las mochilas tras la puerta de la cocina."
+        )
+        val dictation = sentences.joinToString(" ")
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue("the fixture must actually segment", windows.size >= 8)
+
+        // Every window after the first opens by echoing the reading
+        // context's last sentence — the device shape, without the
+        // directive (the directive-carrying form is Pieza A's, and
+        // already floors in postVerify): the echoed sentence's close
+        // softened to a comma, then the window's own text refined.
+        val runner = ScriptedRunner { systemPrompt, userPrompt ->
+            val context = readingContextOf(systemPrompt)
+                ?: return@ScriptedRunner userPrompt
+            val echoed = context.substringAfterLast(". ").removeSuffix(".")
+            echoed + ", " + userPrompt
+        }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("one generation per window",
+            windows.size, runner.generateCalls.get())
+        for (sentence in sentences) {
+            assertEquals(
+                "no sentence is delivered twice: $sentence",
+                1, occurrences(delivered, sentence.removeSuffix("."))
+            )
+        }
+        assertTrue("the tail lands complete, the last seam included",
+            delivered.endsWith(sentences.last()))
+    }
+
+    @Test
+    fun echoRetryNeverDeliversTheReadingContextTwice() {
+        // The same contamination one route down: the single pass came
+        // back an unpunctuated echo, so the echo retry segments the
+        // text — and its second window opens by echoing the tail of
+        // the reading context it was assembled with. The retry's
+        // per-window acceptance had no echo gate at all.
+        val dictation = listOf(
+            "salimos de casa temprano con las mochilas hechas y el termo de café " +
+                "bien cerrado para el camino largo del día",
+            "la carretera estaba vacía y el aire olía a pino húmedo mientras el " +
+                "sol salía despacio sobre los campos verdes",
+            "paramos junto a la fuente de piedra para beber agua fresca y mirar " +
+                "el valle entero cubierto de niebla baja",
+            "el sendero subía entre robles viejos y zarzas cargadas de moras " +
+                "maduras que manchaban los dedos al pasar",
+            "al llegar al collado el viento soplaba fuerte y tuvimos que sujetar " +
+                "las gorras con las manos frías",
+            "desde arriba se veía el pueblo entero con sus tejados rojos y la " +
+                "torre de la iglesia junto al río claro"
+        ).joinToString(" ")
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val cleaned = NeuroSymbolicHarness.preProcess(
+            dictation, DictationContext.EMPTY, false
+        ).cleanedText
+        val windows = NeuroSymbolicHarness.splitIntoRetrySegments(cleaned)
+        assertTrue("the fixture must actually segment", windows.size >= 3)
+        // The span the contaminated window echoes: the first window's
+        // closing nine words — its reading-context tail.
+        val echoedSpan = windows[0].split(" ").takeLast(9).joinToString(" ")
+
+        val calls = AtomicInteger(0)
+        val runner = ScriptedRunner { systemPrompt, userPrompt ->
+            when (calls.incrementAndGet()) {
+                // The single pass echoes its prompt verbatim: the
+                // unpunctuated echo that triggers the retry.
+                1 -> userPrompt
+                // The retry's second window echoes its context tail.
+                3 -> {
+                    val context = readingContextOf(systemPrompt)!!
+                    val echo = context.split(" ").takeLast(9)
+                        .joinToString(" ")
+                        .replaceFirstChar { it.uppercaseChar() }
+                    echo + ", " + refineWindow(userPrompt!!)
+                }
+                else -> refineWindow(userPrompt!!)
+            }
+        }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("the single pass plus one generation per retry window",
+            1 + windows.size, runner.generateCalls.get())
+        assertEquals(
+            "the context tail is delivered once, in its own window only",
+            1, occurrences(delivered.lowercase(), echoedSpan.lowercase())
+        )
+    }
+
     // Fakes and helpers
 
     private class FakeLocalSettings(
@@ -648,6 +790,34 @@ class SegmentedRefinementTest {
      *  capitalise the opening and close the sentence. */
     private fun refineWindow(window: String): String =
         window.replaceFirstChar { it.uppercaseChar() } + "."
+
+    /** The reading context a window's system prompt carries — the
+     *  previous window's text under its label, ahead of the prompt's
+     *  closing directive — or null when the prompt carries none (the
+     *  first window). The extraction mirrors Pieza A's route runner
+     *  in PostProcessorTest. */
+    private fun readingContextOf(systemPrompt: String?): String? {
+        if (systemPrompt == null) return null
+        val label = "Text before cursor: "
+        val start = systemPrompt.indexOf(label)
+        if (start < 0) return null
+        var tail = systemPrompt.substring(start + label.length)
+        val directive = tail.lastIndexOf("\n/no_think")
+        if (directive >= 0) tail = tail.substring(0, directive)
+        return tail.trim().ifEmpty { null }
+    }
+
+    /** Non-overlapping occurrences of [needle] in [haystack]. */
+    private fun occurrences(haystack: String, needle: String): Int {
+        var count = 0
+        var from = 0
+        while (true) {
+            val at = haystack.indexOf(needle, from)
+            if (at < 0) return count
+            count++
+            from = at + needle.length
+        }
+    }
 
     /** [sentences] unpunctuated sentences of ~105 chars each: over
      *  the refinement budget from ~20 up, with no sentence punctuation
