@@ -2315,6 +2315,143 @@ public class PostProcessorTest {
         }
     }
 
+    /** Runner whose second generation reproduces the D1 device leak
+     *  (2027-01-01, draft 1.5.0): it opens by echoing the tail of its
+     *  own system prompt — the reading context the prompt carries —
+     *  with the echoed sentence's close softened to a comma, then the
+     *  prompt's no-think directive itself, then the window's own text
+     *  refined. Every other generation echoes its user prompt, which
+     *  postVerify accepts. */
+    private static final class DirectiveEchoRunner
+            implements PostProcessor.LocalLlmRunner {
+        final java.util.List<String> systemPrompts =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+        final java.util.List<String> userPrompts =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+        final AtomicInteger generateCalls = new AtomicInteger();
+
+        @Override public boolean isAvailable() { return true; }
+
+        @Override
+        public boolean loadModel(String modelPath, int threads, int contextSize) {
+            return true;
+        }
+
+        @Override
+        public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+            systemPrompts.add(systemPrompt);
+            userPrompts.add(userPrompt);
+            if (generateCalls.incrementAndGet() != 2) {
+                return userPrompt;
+            }
+            String source = null;
+            int label = systemPrompt.indexOf("Text before cursor: ");
+            if (label >= 0) {
+                source = systemPrompt.substring(
+                        label + "Text before cursor: ".length());
+                int directive = source.lastIndexOf("\n/no_think");
+                if (directive >= 0) source = source.substring(0, directive);
+            }
+            if (source == null || source.trim().isEmpty()) {
+                source = userPrompts.get(0);
+            }
+            String tail = source.trim();
+            int cut = tail.lastIndexOf(' ', Math.max(0, tail.length() - 60));
+            if (cut > 0) tail = tail.substring(cut + 1);
+            String echo = Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
+            String own = Character.toUpperCase(userPrompt.charAt(0))
+                    + userPrompt.substring(1);
+            return echo + ", / no_think " + own + ".";
+        }
+
+        @Override public void cancel() { }
+    }
+
+    @Test
+    public void localLlmSegmentedRouteNeverDeliversThePromptDirective()
+            throws Exception {
+        FakeSettings settings = localSettings();
+        // Over the refinement budget, so the segmented route runs;
+        // unpunctuated raw text, so the windows are word cuts of the
+        // retry scale — the Unamuno geometry of the device leak,
+        // where the directive the local prompt ends with reached the
+        // delivered text at a seam.
+        String dictation = String.join(" ", new String[] {
+                "salimos de casa antes del amanecer con las mochilas ligeras y la "
+                        + "cantimplora llena hasta arriba de agua fresca del "
+                        + "manantial de la sierra alta",
+                "la carretera estaba vacía y el aire olía a pino y a tierra mojada "
+                        + "de la lluvia del día anterior sobre la pista ancha que "
+                        + "bordea el embalse quieto",
+                "guardé la cuerda y las provisiones en el bolsillo lateral porque "
+                        + "la idea era llegar al refugio antes de que cayera la "
+                        + "primera luz del día",
+                "la primera hora es la más fácil y el cuerpo va fresco mientras la "
+                        + "cabeza todavía anda medio dormida y el camino se hace "
+                        + "suave bajo las botas",
+                "paramos junto a la fuente de piedra para beber y mirar el valle "
+                        + "entero cubierto por una niebla baja que se deshacía "
+                        + "despacio con el sol nuevo",
+                "el sendero subía entre robles viejos y zarzas cargadas de moras "
+                        + "maduras que manchaban los dedos y la boca de quien paraba "
+                        + "a probarlas al pasar",
+                "al llegar al collado el viento soplaba fuerte y frío y tuvimos "
+                        + "que sujetar las gorras y abrocharnos las chaquetas hasta "
+                        + "arriba del todo bien",
+                "desde arriba se veía el pueblo entero con sus tejados rojos y la "
+                        + "torre de la iglesia y el río brillando como una cinta de "
+                        + "plata entre los campos",
+                "bajamos por la ladera norte con cuidado porque las piedras "
+                        + "sueltas rodaban bajo las botas y el musgo hacía resbalar "
+                        + "cada paso sobre la roca",
+                "comimos a la sombra de un castaño grande el pan y el queso y las "
+                        + "nueces que traíamos envueltos en un paño de lino dentro "
+                        + "de la mochila pequeña",
+                "la vuelta se hizo larga y las piernas pesaban pero la luz de la "
+                        + "tarde doraba los campos y el aire traía olor a leña y a "
+                        + "cena temprana del pueblo",
+                "guardamos las botas junto a la puerta y pusimos la ropa mojada a "
+                        + "secar cerca de la estufa mientras hervía el agua para la "
+                        + "sopa de la noche",
+                "antes de dormir repasamos el mapa y marcamos con un lápiz la "
+                        + "ruta del día siguiente que subía al pico alto por la cara "
+                        + "este entre las peñas",
+                "el silencio de la casa de piedra y el cansancio bueno del camino "
+                        + "hicieron que el sueño llegara pronto y profundo hasta el "
+                        + "canto del gallo ronco",
+                "y al despertar el cielo estaba limpio y el aire quieto y supimos "
+                        + "que el día sería largo y bueno para caminar hasta el "
+                        + "puerto y volver con luz",
+        });
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+        java.util.List<String> windows =
+                NeuroSymbolicHarness.splitIntoRefinementSegments(dictation);
+        assertTrue("the fixture must actually segment", windows.size() > 2);
+
+        DirectiveEchoRunner runner = new DirectiveEchoRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        String delivered = outcome.get();
+        assertTrue(delivered, delivered.startsWith("ok:"));
+        assertTrue("every local system prompt ends with the directive",
+                runner.systemPrompts.get(1).endsWith("/no_think"));
+        assertFalse("the prompt directive must never reach the delivered text",
+                delivered.contains("no_think"));
+        // The contaminated window floors to its deterministic text:
+        // its own words are delivered, the echo and the directive
+        // are not.
+        String secondWindow = windows.get(1);
+        String probe = secondWindow.substring(
+                30, Math.min(90, secondWindow.length()));
+        assertTrue("the contaminated window contributes its deterministic text",
+                delivered.contains(probe));
+    }
+
     @Test
     public void localLlmStillRefinesJustBelowTheRefinementBudget() throws Exception {
         FakeSettings settings = localSettings();
