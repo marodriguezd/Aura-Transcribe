@@ -628,4 +628,77 @@ public class NeuroSymbolicHarnessTest {
         assertFalse(NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT.contains(
                 "negations, numbers, URLs"));
     }
+
+    // D1 (device, 2027-01-01, draft 1.5.0): the no-think directive
+    // buildLocalPrompt appends to every local system prompt leaked
+    // into delivered text at the segmented route's seams. The
+    // generation opens by echoing the tail of its own system prompt —
+    // the previous window's last sentence, its full stop softened to
+    // a comma — followed by the directive itself and the window's own
+    // refined text. Every standing guard is blind to that shape: the
+    // segment-echo gate needs an UNPUNCTUATED candidate, the order
+    // guard needs two input sentences to compare, the length band
+    // admits a sentence-sized echo, and the negation pattern's
+    // underscore lookarounds never see the "no" inside the token.
+    // The invariant these tests pin: the refinement may never
+    // INTRODUCE the directive — a dictation that itself carries the
+    // token stays faithful and acceptable. (The rejection verdict
+    // is asserted behaviourally here — not accepted, deterministic
+    // text delivered — so this battery compiles and fails on the
+    // unfixed harness for the behavioural reason.)
+
+    private static void assertDirectiveRejected(
+            NeuroSymbolicHarness.PreResult p, String candidate) {
+        NeuroSymbolicHarness.VerificationResult res = post(candidate, p);
+        assertFalse("a candidate that introduces the prompt directive "
+                        + "must not be accepted",
+                res.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED);
+        assertEquals(p.deterministicFallbackText, res.finalText());
+    }
+
+    @Test
+    public void postVerifyRejectsDirectiveEchoedAheadOfAnUnpunctuatedWindow() {
+        // The Unamuno shape, with the strings the device delivered:
+        // the window's raw text is unpunctuated verse, so the order
+        // guard has nothing to compare and the length band is the
+        // only standing check the echo must pass — and it passes it.
+        NeuroSymbolicHarness.PreResult p = pre(
+                "cuántos en el primer bajido endeble faltos de aire de ritmo se murieron "
+                        + "estos que os doy logré sacar a vida y a luchar por la eterna "
+                        + "aquí os los dejo quieren vivir cantar en vuestras mentes");
+        assertDirectiveRejected(p,
+                "Cuanto sobre mi frente hizo las nubes, brillando un punto al sol entre "
+                        + "mis sueños, desfilaron como aves peregrinas, de su canto al "
+                        + "compás llevando el vuelo, / no_think cuántos en el primer "
+                        + "bajido endeble, faltos de aire, de ritmo, se murieron.");
+    }
+
+    @Test
+    public void postVerifyRejectsDirectiveEchoedAheadOfASingleSentenceWindow() {
+        // The segmented-corpus shape: the window is one long
+        // sentence, so the order guard again has fewer than two
+        // input sentences, and the echo rides in front of a faithful
+        // refinement of the window itself.
+        NeuroSymbolicHarness.PreResult p = pre(
+                "guardé la cuerda y las provisiones en el bolsillo lateral porque la "
+                        + "idea era llegar al refugio antes de que cayera la primera "
+                        + "luz del día sobre el valle.");
+        assertDirectiveRejected(p,
+                "Salimos de casa antes del amanecer con las mochilas ligeras, "
+                        + "/ no_think Guardé la cuerda y las provisiones en el bolsillo "
+                        + "lateral porque la idea era llegar al refugio antes de que "
+                        + "cayera la primera luz del día sobre el valle.");
+    }
+
+    @Test
+    public void postVerifyAcceptsTheDirectiveWhenTheDictationItselfCarriesIt() {
+        // The invariant is about introduction, not presence: a
+        // dictation about the token keeps it, faithfully.
+        NeuroSymbolicHarness.PreResult p = pre(
+                "esto menciona /no_think como texto citado del sistema");
+        NeuroSymbolicHarness.VerificationResult res = post(
+                "Esto menciona /no_think como texto citado del sistema.", p);
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+        assertTrue(res.finalText().contains("/no_think"));
+    }
 }
