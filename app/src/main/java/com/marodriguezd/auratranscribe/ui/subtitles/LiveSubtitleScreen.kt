@@ -55,6 +55,8 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextDark
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextLight
 import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /**
@@ -390,13 +392,17 @@ private fun PackRow(
             // (Neon subtitle audit, D-1) — never the primary it
             // inherited from the text button; disabled (a session
             // is live) it dims to the 38 % the kit's disabled
-            // register uses.
+            // register uses. Running error text takes the theme's
+            // errorText step (ErrorTextDark/Light), not the error
+            // role itself, which is for fills and glyphs.
+            val dark = LocalAuraDarkTheme.current
+            val errorText = if (dark) ErrorTextDark else ErrorTextLight
             Text(
                 stringResource(R.string.subs_packs_delete),
                 color = if (deleteEnabled) {
-                    MaterialTheme.colorScheme.error
+                    errorText
                 } else {
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
+                    errorText.copy(alpha = 0.38f)
                 },
             )
         }
