@@ -135,11 +135,14 @@ jobs:
     # store's on-disk contract and the refinement journal's join
     # semantics. The gauntlet runs testDebugUnitTest only, so the
     # trojan suites run here, where the variant itself is built.
+    # AGP 9 creates unit-test tasks only for the testBuildType by
+    # default; the property restores them for every build type so
+    # testTrojanUnitTest exists at all.
     - name: Run the trojan unit tests
       run: |
         set -e -o pipefail
         export PATH="$HOME/.cargo/bin:$PATH"
-        ./gradlew :app:testTrojanUnitTest --stacktrace 2>&1 | tee gradle_trojan_test.log
+        ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testTrojanUnitTest --stacktrace 2>&1 | tee gradle_trojan_test.log
 
     # Unsigned by construction (no keystore in the checkout): this
     # proves the variant compiles, links its native libraries and
