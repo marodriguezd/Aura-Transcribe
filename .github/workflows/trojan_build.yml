@@ -137,12 +137,17 @@ jobs:
     # trojan suites run here, where the variant itself is built.
     # AGP 9 creates unit-test tasks only for the testBuildType by
     # default; the property restores them for every build type so
-    # testTrojanUnitTest exists at all.
+    # testTrojanUnitTest exists at all. The run is filtered to the
+    # trojan package on purpose: the shared src/test suite is the
+    # debug variant's contract (the gauntlet's), and parts of it
+    # assert BuildConfig.DEBUG-gated behaviour — PostProcessor's
+    # provider error detail is only read in debug builds — that a
+    # release-posture variant legitimately does not have.
     - name: Run the trojan unit tests
       run: |
         set -e -o pipefail
         export PATH="$HOME/.cargo/bin:$PATH"
-        ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testTrojanUnitTest --stacktrace 2>&1 | tee gradle_trojan_test.log
+        ./gradlew -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false :app:testTrojanUnitTest --tests "com.marodriguezd.auratranscribe.trojan.*" --stacktrace 2>&1 | tee gradle_trojan_test.log
 
     # Unsigned by construction (no keystore in the checkout): this
     # proves the variant compiles, links its native libraries and
