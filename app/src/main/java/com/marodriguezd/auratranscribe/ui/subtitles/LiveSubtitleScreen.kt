@@ -449,11 +449,12 @@ private fun PackDeleteDialog(
             // shared floor is a separate call).
             AuraDestructiveButton(
                 onClick = onConfirm,
-                text = stringResource(R.string.subs_packs_delete),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .border(1.dp, destructiveHairlineBrush(), AuraSquircleSmall),
-            )
+            ) {
+                Text(stringResource(R.string.subs_packs_delete))
+            }
         },
         dismissButton = {
             AuraTextButton(onClick = onDismiss) {
