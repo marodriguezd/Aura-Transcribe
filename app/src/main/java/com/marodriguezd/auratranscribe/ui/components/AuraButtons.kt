@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -66,6 +67,16 @@ import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubLight
 // at 45 %, so the action never melts into its card. On the
 // light scheme the card is pale and the plain register already
 // contrasts, so the variant paints nothing there.
+//
+// Both filled buttons carry the language's absolute 48 dp
+// height floor (§2.5) on their own modifier chain: Material's
+// ButtonDefaults.MinHeight (40 dp) is what they measured
+// before (94–97 px at 375 dpi on the A059 — divergence D-2 of
+// the subtitle audit, 2027-01-02), 8 dp under the floor. The
+// floor is a heightIn minimum, the idiom two seats already
+// used to reach it one by one (the bubble card's Insert, the
+// notes add action); an explicit taller seat still wins, and
+// the content padding inside is Material's own, unmoved.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
@@ -102,7 +113,7 @@ fun AuraButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
         interactionSource = interactionSource,
         shapes = ButtonDefaults.shapes(
@@ -171,7 +182,7 @@ fun AuraSecondaryButton(
     }
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 48.dp),
         enabled = enabled,
         interactionSource = interactionSource,
         shapes = ButtonDefaults.shapes(
