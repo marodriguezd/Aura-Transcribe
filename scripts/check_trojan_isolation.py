@@ -22,7 +22,17 @@ check behind that separation — it fails when:
   trojan seam would silently unbuild the recorder);
 * `app/build.gradle.kts` stops declaring the `trojan` build type
   on top of `release` (`initWith`), the wiring the whole design
-  hangs on.
+  hangs on;
+* `app/build.gradle.kts` cross-wires a source set into the trojan
+  tree (a `srcDir`/`from(` pointing at `src/trojan`, or a
+  `release`/`debug` source-set block that adds paths at all): the
+  default AGP layout needs no added paths, so any added path into
+  another variant is a way to compile the real recorder into a
+  normal build without naming a single gated symbol;
+* an `AndroidManifest.xml` under `app/src` names an implementation
+  symbol or a registry literal (manifests are not source files,
+  but a variant manifest could still wire a recorder component
+  into a normal build).
 
 The seam's own name (`TrojanRecorder`, `TrojanSession`,
 `TrojanRefinement`) is deliberately NOT gated: main-source call
@@ -94,6 +104,23 @@ def find_containment_violations(root: Path) -> list[str]:
                     f"{rel}: uses the trojan registry literal "
                     f"'{literal}' outside app/src/trojan"
                 )
+    for path in sorted(src.rglob("AndroidManifest.xml")):
+        if not path.is_file() or _is_allowed(path, root):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        rel = path.relative_to(root).as_posix()
+        for token, pattern in symbol_res.items():
+            if pattern.search(text):
+                violations.append(
+                    f"{rel}: names the trojan implementation symbol "
+                    f"'{token}' outside app/src/trojan"
+                )
+        for literal in REGISTRY_LITERALS:
+            if literal in text:
+                violations.append(
+                    f"{rel}: uses the trojan registry literal "
+                    f"'{literal}' outside app/src/trojan"
+                )
     return violations
 
 
@@ -142,6 +169,39 @@ def find_wiring_violations(root: Path) -> list[str]:
             "app/build.gradle.kts: the trojan build type does not "
             'initWith(getByName("release"))'
         )
+    violations += _find_cross_wiring(text)
+    return violations
+
+
+def _find_cross_wiring(gradle_text: str) -> list[str]:
+    """Added source paths must never pull the trojan tree into a build.
+
+    The trojan source set exists by the default AGP layout, so the
+    legitimate build file adds NO path pointing at `src/trojan`.
+    Any `srcDir`/`from(` that does is cross-wiring, whichever
+    variant it hangs from; and a `release`/`debug` source-set block
+    that adds paths at all can pull the recorder in by a route
+    that names no gated symbol.
+    """
+    violations: list[str] = []
+    for match in re.finditer(r"(srcDirs?|from)\s*\(([^)]*)\)", gradle_text):
+        if "src/trojan" in match.group(2):
+            violations.append(
+                "app/build.gradle.kts: "
+                f"'{match.group(0)}' adds a path into src/trojan — "
+                "cross-wiring a source set into the trojan tree"
+            )
+    for match in re.finditer(
+        r"(?:getByName|named)\(\"(release|debug)\"\)\s*\{(.*?)\}",
+        gradle_text,
+        re.DOTALL,
+    ):
+        if "srcDir" in match.group(2) or "from(" in match.group(2):
+            violations.append(
+                "app/build.gradle.kts: the "
+                f"'{match.group(1)}' source set adds paths — a "
+                "release/debug source set must keep the default layout"
+            )
     return violations
 
 

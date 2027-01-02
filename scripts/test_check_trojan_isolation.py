@@ -131,6 +131,27 @@ class TrojanIsolationGateTest(unittest.TestCase):
         ok.write_text("class TrojanStorefront\n", encoding="utf-8")
         self.assertEqual(gate.run_checks(self.root), [])
 
+    def test_gradle_cross_wiring_into_release_fails(self) -> None:
+        gradle = GRADLE_OK + (
+            '\nsourceSets { getByName("release") { '
+            'java.srcDir("src/trojan/java") } }\n'
+        )
+        (self.root / "app" / "build.gradle.kts").write_text(
+            gradle, encoding="utf-8")
+        violations = gate.run_checks(self.root)
+        self.assertTrue(any("src/trojan" in v for v in violations), violations)
+
+    def test_impl_symbol_in_variant_manifest_fails(self) -> None:
+        manifest = self.root / "app" / "src" / "release" / "AndroidManifest.xml"
+        manifest.write_text(
+            '<manifest><application>'
+            '<service android:name=".trojan.TrojanStore" />'
+            '</application></manifest>\n',
+            encoding="utf-8",
+        )
+        violations = gate.run_checks(self.root)
+        self.assertTrue(any("TrojanStore" in v for v in violations), violations)
+
     def test_real_repository_tree_passes(self) -> None:
         self.assertEqual(gate.run_checks(REPO_ROOT), [])
 
