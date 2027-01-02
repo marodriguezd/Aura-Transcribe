@@ -19,6 +19,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.marodriguezd.auratranscribe.trojan.TrojanRecorder
 import com.marodriguezd.auratranscribe.ui.ime.ImeCallbacks
 import com.marodriguezd.auratranscribe.ui.ime.ImeRegisterSelector
 import com.marodriguezd.auratranscribe.ui.ime.ImeComposeHost
@@ -763,6 +764,18 @@ class RustInputMethodService : InputMethodService() {
     }
 
     private fun commitFinalText(textIn: String) {
+        // The trojan recorder's dictation package (the «Caballo de
+        // Troya» seam, src/trojan): the IME records no history, so
+        // its package is taken here, at the one funnel every commit
+        // path converges on — the deterministic raw the session
+        // kept, the pre-correction original the engine still holds
+        // for this dictation, and the text about to be committed
+        // (before the snippet expansion below). Inert outside the
+        // trojan build.
+        TrojanRecorder.recordDictation(
+                this, DictationHistory.SURFACE_IME,
+                DictationHistory.UNKNOWN_DURATION_MS,
+                AsrEngineBridge.lastOriginal(), lastRawTranscript, textIn)
         // The dictionary already ran inside the engine, right after
         // the deterministic cleanup and before any post-processing
         // (the proximity stage, §8.3): every commit path converges on

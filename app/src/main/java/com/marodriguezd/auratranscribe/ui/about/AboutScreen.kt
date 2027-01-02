@@ -53,6 +53,7 @@ fun AboutScreen(
     licenses: List<Pair<String, String>>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    trojanStatus: String? = null,
 ) {
     var expanded by remember { mutableStateOf<String?>(null) }
     val dark = LocalAuraDarkTheme.current
@@ -105,6 +106,18 @@ fun AboutScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
+                // The trojan build declares itself here (the
+                // «Caballo de Troya» seam, src/trojan): the recorder's
+                // registry census, or nothing at all in a normal
+                // build, whose status is always null.
+                if (trojanStatus != null) {
+                    Text(
+                        text = trojanStatus,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 Text(
                     text = stringResource(R.string.about_gpl_line),
                     style = MaterialTheme.typography.bodyMedium,

@@ -22,6 +22,8 @@ import android.util.Log
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.IntentCompat
+import com.marodriguezd.auratranscribe.trojan.TrojanRecorder
+import com.marodriguezd.auratranscribe.trojan.TrojanSession
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleCaptionState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleComposeHost
 import java.io.FileOutputStream
@@ -201,6 +203,7 @@ class LiveSubtitleService : Service() {
 
         mSrtLog.clear()
         mSrtSessionStartMs = SystemClock.elapsedRealtime()
+        mTrojanSession = TrojanRecorder.openSession(this, "subtitles")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startAudioCapture()
@@ -276,17 +279,42 @@ class LiveSubtitleService : Service() {
      * a short-lived thread so stopping never blocks on disk.
      */
     private fun flushSrtSession() {
+        val trojan = mTrojanSession
+        mTrojanSession = null
         val start = mSrtSessionStartMs
         mSrtSessionStartMs = 0
         if (start == 0L || mSrtLog.isEmpty()) {
             mSrtLog.clear()
+            trojan?.abort()
             return
         }
         val endMs = SystemClock.elapsedRealtime() - start
         val cues = mSrtLog.buildCues(endMs)
         mSrtLog.clear()
         val srt = SrtFormatter.format(cues)
-        if (srt.isEmpty()) return
+        if (srt.isEmpty()) {
+            trojan?.abort()
+            return
+        }
+        // Seal the trojan package beside the sidecar this method is
+        // about to write: the session's audio, its original-language
+        // finals, its translation pairs and this same cue sheet.
+        // Inert outside the trojan build.
+        if (trojan != null) {
+            val meta = LinkedHashMap<String, String>()
+            meta["session_duration_ms"] = endMs.toString()
+            meta["translation_mode"] = mTranslationMode.toString()
+            meta["translation_target"] = mTranslationTarget
+            meta["source_setting"] = mSubtitleSourceLanguage
+            meta["resolved_source"] = mSessionResolvedSourceCode ?: ""
+            meta["subtitle_model_language"] = mModelLanguage
+            meta["deterministic_stage"] =
+                "in-engine (cleanup+proximity inside the engine, §8.5)"
+            trojan.finish(
+                null, null, null,
+                mapOf("cues.srt" to srt), meta
+            )
+        }
         val target = SubtitleSrtStore.file(this)
         val sessionFilesDir = filesDir
         val nowMillis = System.currentTimeMillis()
@@ -567,6 +595,10 @@ class LiveSubtitleService : Service() {
                     }
 
                     SubtitleAudioLoop.toNormalizedFloats(buffer, read, floatBuffer)
+                    // The trojan recorder's audio tee: the same
+                    // PCM-16 read the engine is about to consume.
+                    // Inert outside the trojan build.
+                    mTrojanSession?.appendPcm16(buffer, read)
                     pushAudio(floatBuffer, read)
                 } else if (read < 0) {
                     Log.e(TAG, "Audio read error: $read")
@@ -637,6 +669,13 @@ class LiveSubtitleService : Service() {
     // timestamps). Display state is never derived from this log.
     private val mSrtLog = SubtitleCueLog()
 
+    // The trojan recorder's session (the «Caballo de Troya» seam,
+    // src/trojan): opened with the SRT session clock, fed the very
+    // PCM the audio loop pushes to the engine plus every ASR final
+    // and completed translation, and sealed by flushSrtSession with
+    // the session's cue sheet. Always null outside the trojan build.
+    private var mTrojanSession: TrojanSession? = null
+
     @Volatile
     private var mSrtSessionStartMs = 0L
     private val mTranslationQueue = SubtitleTranslationQueue()
@@ -678,6 +717,10 @@ class LiveSubtitleService : Service() {
             if (isFinal) {
                 if (text.isEmpty()) return@postForSession
 
+                // The trojan recorder notes the ASR final in the
+                // original language, before the hold and any
+                // translation. Inert outside the trojan build.
+                mTrojanSession?.noteFinalText(text)
                 if (mTranslationMode) {
                     onFinalTranslated(text)
                 } else {
@@ -940,6 +983,9 @@ class LiveSubtitleService : Service() {
             job.text, translated,
             mSessionResolvedSourceCode, System.currentTimeMillis(),
         )
+        // The trojan recorder notes the completed pair beside the
+        // session's finals. Inert outside the trojan build.
+        mTrojanSession?.noteTranslation(job.text, translated)
         mHoldPolicy.completeOldestPending(translated)
         scheduleHoldDrain()
         pumpTranslationQueue()
