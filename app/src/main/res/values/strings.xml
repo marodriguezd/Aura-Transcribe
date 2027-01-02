@@ -73,8 +73,10 @@
     <string name="subs_gate_no_model_body">Live subtitles recognize speech on this device, and no speech model is installed yet. Download %1$s: it captions as the words are spoken, and translation keeps working through ML Kit.</string>
     <string name="subs_gate_missing_title">The streaming model is missing</string>
     <string name="subs_gate_missing_body">%1$s is your active model: it captions sentence by sentence, in batches. %2$s captions as the words are spoken. Download it to stream; translation keeps working through ML Kit.</string>
+    <string name="subs_gate_missing_body_noname">Your active model captions sentence by sentence, in batches. %1$s captions as the words are spoken. Download it to stream; translation keeps working through ML Kit.</string>
     <string name="subs_gate_inactive_title">Nemotron is not the active model</string>
     <string name="subs_gate_inactive_body">%1$s is installed, but %2$s is the active model, so subtitles would run in batches, sentence by sentence. Activating Nemotron makes it the active model for dictation too — or continue now in batch mode with %2$s.</string>
+    <string name="subs_gate_inactive_body_noname">%1$s is installed, but a different model is currently active, so subtitles would run in batches, sentence by sentence. Activating Nemotron makes it the active model for dictation too — or continue now in batch mode.</string>
     <string name="subs_gate_inactive_no_batch_body">%1$s is installed, but no model is active, so subtitles cannot start. Activating Nemotron makes it the active model for dictation too.</string>
     <string name="subs_gate_download_activate">Download and activate Nemotron</string>
     <string name="subs_gate_download_only">Download only</string>
@@ -84,7 +86,6 @@
     <string name="subs_gate_hide">Hide</string>
     <string name="subs_gate_download_failed">The model download did not finish, so subtitles were not started</string>
     <string name="subs_gate_download_busy">Another model download is already in progress. Wait for it to finish, then try again.</string>
-    <string name="subs_gate_current_model">the current model</string>
     <string name="subs_packs_title">Downloaded translation packs</string>
     <string name="subs_packs_desc">Translation packs download on first use. Removing a pack frees its space; it downloads again the next time it is needed.</string>
     <string name="subs_packs_loading">Loading…</string>

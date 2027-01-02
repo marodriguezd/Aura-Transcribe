@@ -18,13 +18,16 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
@@ -49,6 +52,13 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 // body slot bounds a long body's height, but the component
 // adds no scroll of its own — a caller whose body can
 // overflow scrolls its own content.
+//
+// The platform's own window dim is annulled in the content
+// below (dimAmount 0): left standing, its ~32 % black stacks
+// under the drawn scrim and the light scheme's 40 % reads as
+// ~59 % on device (Neon subtitle audit, D-5). With the dim at
+// zero the drawn scrim is the only one, at exactly the §2.2
+// values in both schemes.
 @Composable
 fun AuraDialog(
     onDismissRequest: () -> Unit,
@@ -70,6 +80,13 @@ fun AuraDialog(
             decorFitsSystemWindows = properties.decorFitsSystemWindows,
         ),
     ) {
+        // The dialog window's own dim goes to zero: the scrim
+        // drawn below is the design's (§2.2), and the platform's
+        // ~32 % black would stack under it (D-5).
+        val dialogWindowProvider = LocalView.current.parent as? DialogWindowProvider
+        SideEffect {
+            dialogWindowProvider?.window?.setDimAmount(0f)
+        }
         val dark = LocalAuraDarkTheme.current
         val scrim = if (dark) {
             AuraDesignTokens.Elevation.ScrimDark

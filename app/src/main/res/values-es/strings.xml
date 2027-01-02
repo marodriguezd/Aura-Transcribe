@@ -72,8 +72,10 @@
     <string name="subs_gate_no_model_body">Los subtítulos en directo reconocen la voz en este dispositivo, y aún no hay ningún modelo de voz instalado. Descarga %1$s: subtitula mientras se pronuncian las palabras, y la traducción sigue funcionando con ML Kit.</string>
     <string name="subs_gate_missing_title">Falta el modelo de streaming</string>
     <string name="subs_gate_missing_body">%1$s es tu modelo activo: subtitula frase a frase, por lotes. %2$s subtitula mientras se pronuncian las palabras. Descárgalo para verlos en streaming; la traducción sigue funcionando con ML Kit.</string>
+    <string name="subs_gate_missing_body_noname">Tu modelo activo subtitula frase a frase, por lotes. %1$s subtitula mientras se pronuncian las palabras. Descárgalo para verlos en streaming; la traducción sigue funcionando con ML Kit.</string>
     <string name="subs_gate_inactive_title">Nemotron no es el modelo activo</string>
     <string name="subs_gate_inactive_body">%1$s está instalado, pero el modelo activo es %2$s, así que los subtítulos irían por lotes, frase a frase. Activar Nemotron lo convierte también en tu modelo de dictado, o continúa ahora en modo por lotes con %2$s.</string>
+    <string name="subs_gate_inactive_body_noname">%1$s está instalado, pero ahora tienes otro modelo activo, así que los subtítulos irían por lotes, frase a frase. Activar Nemotron lo convierte también en tu modelo de dictado, o continúa ahora en modo por lotes.</string>
     <string name="subs_gate_inactive_no_batch_body">%1$s está instalado, pero no hay ningún modelo activo, así que los subtítulos no pueden empezar. Activar Nemotron lo convierte también en tu modelo de dictado.</string>
     <string name="subs_gate_download_activate">Descargar y activar Nemotron</string>
     <string name="subs_gate_download_only">Solo descargar</string>
@@ -83,7 +85,6 @@
     <string name="subs_gate_hide">Ocultar</string>
     <string name="subs_gate_download_failed">La descarga del modelo no terminó, así que los subtítulos no se iniciaron</string>
     <string name="subs_gate_download_busy">Ya hay otra descarga de modelo en curso. Espera a que termine y vuelve a intentarlo.</string>
-    <string name="subs_gate_current_model">el modelo actual</string>
     <string name="subs_packs_title">Paquetes de traducción descargados</string>
     <string name="subs_packs_desc">Los paquetes de traducción se descargan al primer uso. Al quitar un paquete se libera su espacio; volverá a descargarse la próxima vez que se necesite.</string>
     <string name="subs_packs_loading">Cargando…</string>

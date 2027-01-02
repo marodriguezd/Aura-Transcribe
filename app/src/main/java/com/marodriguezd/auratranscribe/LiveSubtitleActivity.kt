@@ -26,6 +26,7 @@ import com.marodriguezd.auratranscribe.ui.subtitles.LiveSubtitleState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleGateUi
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitlePackEntryUi
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitlePacksUi
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.File
 import java.io.FileInputStream
@@ -211,53 +212,71 @@ class LiveSubtitleActivity : AppCompatActivity() {
         ModelDownloadService.addListener(gateDownloadListener)
         setContent {
             AuraTheme {
-                LiveSubtitleScreen(
-                    state = state,
-                    advancedCommands = advancedCommands,
-                    onSourceSelected = { onSourceSelected(it) },
-                    onTargetSelected = { onTargetSelected(it) },
-                    onStartClick = { beginSubtitleFlow() },
-                    onSaveSrtClick = { srtSaveLauncher.launch("subtitles.srt") },
-                    onAdvancedClick = { showSubsAdvancedDialog() },
-                    onCopyAllowCommand = { copyAllowCommand() },
-                    onAdvancedDismiss = { advancedCommands = null },
-                    onGateDownloadAndActivate = { startGateDownload(activate = true) },
-                    onGateDownloadOnly = { startGateDownload(activate = false) },
-                    onGateActivate = { startGateDownload(activate = true) },
-                    onGateContinueBatch = {
-                        hideModelGate()
-                        continueSubtitleFlow()
-                    },
-                    onGateDismiss = {
-                        // Detach this flow from any gate job still
-                        // running: the download keeps its own
-                        // notification and is not cancelled.
-                        pendingGateJob = false
-                        hideModelGate()
-                    },
-                    onDeletePack = { deleteDownloadedPack(it) },
-                )
+                AuraAuroraShell {
+                    LiveSubtitleScreen(
+                        state = state,
+                        advancedCommands = advancedCommands,
+                        onSourceSelected = { onSourceSelected(it) },
+                        onTargetSelected = { onTargetSelected(it) },
+                        onStartClick = { beginSubtitleFlow() },
+                        onSaveSrtClick = { srtSaveLauncher.launch("subtitles.srt") },
+                        onAdvancedClick = { showSubsAdvancedDialog() },
+                        onCopyAllowCommand = { copyAllowCommand() },
+                        onAdvancedDismiss = { advancedCommands = null },
+                        onGateDownloadAndActivate = { startGateDownload(activate = true) },
+                        onGateDownloadOnly = { startGateDownload(activate = false) },
+                        onGateActivate = { startGateDownload(activate = true) },
+                        onGateContinueBatch = {
+                            hideModelGate()
+                            continueSubtitleFlow()
+                        },
+                        onGateDismiss = {
+                            // Detach this flow from any gate job still
+                            // running: the download keeps its own
+                            // notification and is not cancelled.
+                            pendingGateJob = false
+                            hideModelGate()
+                        },
+                        onDeletePack = { deleteDownloadedPack(it) },
+                    )
+                }
             }
         }
         prewarmTranslator(false)
         refreshDownloadedPacks()
     }
 
-    /** The old spinners' labels: the localised "automatic" entry, then
-     *  each tag's display name with the tag itself in parentheses.
-     *  Chinese is the one explicit label: the tag is zh-CN (Simplified),
-     *  while the platform's locale data names plain "zh" as
-     *  Traditional — the entry says Simplified, which is what the
-     *  tag and the engine both serve (Pieza 6a). */
+    /** The old spinners' labels, in the register the audit fixed
+     *  (Neon subtitle audit, D-7): the localised "automatic" entry,
+     *  then each tag's display name with its first letter
+     *  capitalised and NO tag suffix — the platform's locale data
+     *  lowercases the first letter in some UI locales ("inglés
+     *  (Estados Unidos)"), which read as a different register
+     *  next to the pack list's names and the Chinese string. The
+     *  pickers and the pack rows share the one derivation
+     *  ([capitalizedDisplayName]), so the two controls can no
+     *  longer drift apart. Chinese is the one explicit label: the
+     *  tag is zh-CN (Simplified), while the platform's locale data
+     *  names plain "zh" as Traditional — the entry says
+     *  Simplified, which is what the tag and the engine both
+     *  serve (Pieza 6a). */
     private fun languageLabels(tags: List<String>, autoRes: Int): List<String> =
         tags.map { tag ->
             if (SubtitleTranslationTargets.AUTO == tag) {
                 getString(autoRes)
             } else if (tag == "zh-CN") {
-                getString(R.string.subtitle_language_zh_simplified) + " (" + tag + ")"
+                getString(R.string.subtitle_language_zh_simplified)
             } else {
-                Locale.forLanguageTag(tag).displayName + " (" + tag + ")"
+                capitalizedDisplayName(tag)
             }
+        }
+
+    /** A tag's platform display name with its first letter
+     *  capitalised in the UI locale — the one label derivation
+     *  every language name on this screen goes through. */
+    private fun capitalizedDisplayName(tag: String): String =
+        Locale.forLanguageTag(tag).displayName.replaceFirstChar {
+            it.titlecase(Locale.getDefault())
         }
 
     private fun onSourceSelected(index: Int) {
@@ -403,8 +422,13 @@ class LiveSubtitleActivity : AppCompatActivity() {
                 gateState = gate,
                 modelName = entry.displayName,
                 modelLabel = entry.displayName + " · " + formatModelSize(entry.sizeBytes),
-                activeModelName = ModelAvailability.activeModelDisplayName(filesDir)
-                    ?: getString(R.string.subs_gate_current_model),
+                // The catalogue's name for the active model, or
+                // null when it has none (an imported file): the
+                // dialog then speaks its no-name body instead of
+                // the old placeholder, which read as a tautology
+                // ("the active model is the current model" —
+                // Neon subtitle audit, D-3).
+                activeModelName = ModelAvailability.activeModelDisplayName(filesDir),
             )
         )
     }
@@ -719,14 +743,15 @@ class LiveSubtitleActivity : AppCompatActivity() {
     }
 
     /** A downloaded pack's display name: the pickers' label for
-     *  the language — Chinese keeps its explicit Simplified name,
-     *  as in [languageLabels]. */
+     *  the language, through the same derivation ([languageLabels]
+     *  via [capitalizedDisplayName]) — Chinese keeps its explicit
+     *  Simplified name, as there. */
     private fun packLabel(code: String): String {
         if (code == "zh") return getString(R.string.subtitle_language_zh_simplified)
         val tag = SubtitleTranslationTargets.TAGS.firstOrNull {
             SubtitleTranslationTargets.languageCode(it) == code
         }
-        return if (tag != null) Locale.forLanguageTag(tag).displayName else code
+        return if (tag != null) capitalizedDisplayName(tag) else code
     }
 
     /**
