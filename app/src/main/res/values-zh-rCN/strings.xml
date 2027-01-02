@@ -72,8 +72,10 @@
     <string name="subs_gate_no_model_body">实时字幕在本设备上识别语音，但尚未安装任何语音模型。下载 %1$s：它会在说话的同时显示字幕，翻译仍通过 ML Kit 进行。</string>
     <string name="subs_gate_missing_title">缺少流式模型</string>
     <string name="subs_gate_missing_body">%1$s 是当前启用的模型：它按句批量生成字幕。%2$s 会在说话的同时显示字幕。下载它即可使用流式字幕；翻译仍通过 ML Kit 进行。</string>
+    <string name="subs_gate_missing_body_noname">当前启用的模型按句批量生成字幕。%1$s 会在说话的同时显示字幕。下载它即可使用流式字幕；翻译仍通过 ML Kit 进行。</string>
     <string name="subs_gate_inactive_title">Nemotron 不是当前启用的模型</string>
     <string name="subs_gate_inactive_body">%1$s 已安装，但当前启用的模型是 %2$s，因此字幕会按句批量生成。启用 Nemotron 后，它也会成为你的听写模型；或者现在以批量模式使用 %2$s 继续。</string>
+    <string name="subs_gate_inactive_body_noname">%1$s 已安装，但当前启用的是另一个模型，因此字幕会按句批量生成。启用 Nemotron 后，它也会成为你的听写模型；或者现在以批量模式继续。</string>
     <string name="subs_gate_inactive_no_batch_body">%1$s 已安装，但没有启用任何模型，因此字幕无法启动。启用 Nemotron 后，它也会成为你的听写模型。</string>
     <string name="subs_gate_download_activate">下载并启用 Nemotron</string>
     <string name="subs_gate_download_only">仅下载</string>
@@ -83,7 +85,6 @@
     <string name="subs_gate_hide">隐藏</string>
     <string name="subs_gate_download_failed">模型下载未完成，字幕未启动</string>
     <string name="subs_gate_download_busy">另一个模型正在下载中。请等待其完成后再重试。</string>
-    <string name="subs_gate_current_model">当前模型</string>
     <string name="subs_packs_title">已下载的翻译包</string>
     <string name="subs_packs_desc">翻译包会在首次使用时下载。删除翻译包可释放其占用空间；下次需要时将重新下载。</string>
     <string name="subs_packs_loading">正在加载…</string>

@@ -72,8 +72,10 @@
     <string name="subs_gate_no_model_body">Les sous-titres en direct reconnaissent la parole sur cet appareil, et aucun modèle vocal n\'est encore installé. Téléchargez %1$s : il sous-titre pendant que les mots sont prononcés, et la traduction continue de passer par ML Kit.</string>
     <string name="subs_gate_missing_title">Le modèle de streaming est absent</string>
     <string name="subs_gate_missing_body">%1$s est votre modèle actif : il sous-titre phrase par phrase, par lots. %2$s sous-titre pendant que les mots sont prononcés. Téléchargez-le pour le streaming ; la traduction continue de passer par ML Kit.</string>
+    <string name="subs_gate_missing_body_noname">Votre modèle actif sous-titre phrase par phrase, par lots. %1$s sous-titre pendant que les mots sont prononcés. Téléchargez-le pour le streaming ; la traduction continue de passer par ML Kit.</string>
     <string name="subs_gate_inactive_title">Nemotron n\'est pas le modèle actif</string>
     <string name="subs_gate_inactive_body">%1$s est installé, mais le modèle actif est %2$s : les sous-titres fonctionneraient donc par lots, phrase par phrase. Activer Nemotron en fait aussi votre modèle de dictée — ou continuez maintenant en mode par lots avec %2$s.</string>
+    <string name="subs_gate_inactive_body_noname">%1$s est installé, mais un autre modèle est actuellement actif : les sous-titres fonctionneraient donc par lots, phrase par phrase. Activer Nemotron en fait aussi votre modèle de dictée — ou continuez maintenant en mode par lots.</string>
     <string name="subs_gate_inactive_no_batch_body">%1$s est installé, mais aucun modèle n\'est actif : les sous-titres ne peuvent donc pas démarrer. Activer Nemotron en fait aussi votre modèle de dictée.</string>
     <string name="subs_gate_download_activate">Télécharger et activer Nemotron</string>
     <string name="subs_gate_download_only">Télécharger seulement</string>
@@ -83,7 +85,6 @@
     <string name="subs_gate_hide">Masquer</string>
     <string name="subs_gate_download_failed">Le téléchargement du modèle ne s\'est pas terminé, les sous-titres n\'ont donc pas démarré</string>
     <string name="subs_gate_download_busy">Un autre téléchargement de modèle est déjà en cours. Attendez qu\'il se termine, puis réessayez.</string>
-    <string name="subs_gate_current_model">le modèle actuel</string>
     <string name="subs_packs_title">Packs de traduction téléchargés</string>
     <string name="subs_packs_desc">Les packs de traduction se téléchargent à la première utilisation. Supprimer un pack libère son espace ; il se retéléchargera la prochaine fois qu\'il sera nécessaire.</string>
     <string name="subs_packs_loading">Chargement…</string>

@@ -3,6 +3,7 @@ package com.marodriguezd.auratranscribe.ui.subtitles
 import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,21 +36,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitleModelGate
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDestructiveButton
 import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextDark
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextLight
 import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /**
@@ -79,13 +86,16 @@ data class LiveSubtitleState(
  * batch fallback the dialog declares), all resolved by the activity
  * so the screen only renders. [downloading] is the in-flight face:
  * a gate download the flow is waiting on, whose progress and cancel
- * live in the download notification.
+ * live in the download notification. [SubtitleGateUi.activeModelName]
+ * is null when the catalogue has no name for the active file (an
+ * imported model): the dialog then speaks its no-name body variant
+ * rather than a placeholder (D-3).
  */
 data class SubtitleGateUi(
     val gateState: SubtitleModelGate.State,
     val modelName: String,
     val modelLabel: String,
-    val activeModelName: String,
+    val activeModelName: String?,
     val downloading: Boolean = false,
 )
 
@@ -146,6 +156,15 @@ fun LiveSubtitleScreen(
     var packPendingDelete by remember { mutableStateOf<SubtitlePackEntryUi?>(null) }
     Scaffold(
         modifier = modifier,
+        // Transparent over the shell's canvas (the activity hosts
+        // the screen in AuraAuroraShell, like every other shell):
+        // the N0 canvas with its zenithal breath shows through —
+        // a flat opaque scaffold hid the breath entirely (Neon
+        // subtitle audit, D-6). The content colour is named, as
+        // on the About screen's scaffold: a transparent container
+        // establishes none of its own.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     ) { padding ->
         LazyColumn(
@@ -369,9 +388,43 @@ private fun PackRow(
             modifier = Modifier.weight(1f),
         )
         AuraTextButton(onClick = onDelete, enabled = deleteEnabled) {
-            Text(stringResource(R.string.subs_packs_delete))
+            // The destructive row action speaks the error tone
+            // (Neon subtitle audit, D-1) — never the primary it
+            // inherited from the text button; disabled (a session
+            // is live) it dims to the 38 % the kit's disabled
+            // register uses. Running error text takes the theme's
+            // errorText step (ErrorTextDark/Light), not the error
+            // role itself, which is for fills and glyphs.
+            val dark = LocalAuraDarkTheme.current
+            val errorText = if (dark) ErrorTextDark else ErrorTextLight
+            Text(
+                stringResource(R.string.subs_packs_delete),
+                color = if (deleteEnabled) {
+                    errorText
+                } else {
+                    errorText.copy(alpha = 0.38f)
+                },
+            )
         }
     }
+}
+
+/** The destructive hairline of LENGUAJE §2.2, in the values the
+ *  audit's D-1 correction states: the error tone falling
+ *  38 % → 12 % on the dark scheme and 30 % → 12 % on the light,
+ *  drawn around the contained destructive button. The kit's
+ *  AuraDestructiveButton carries no border of its own, so the
+ *  seat draws it on the button's small squircle. */
+@Composable
+private fun destructiveHairlineBrush(): Brush {
+    val dark = LocalAuraDarkTheme.current
+    return Brush.verticalGradient(
+        if (dark) {
+            listOf(Color(0x61F2746B), Color(0x1FF2746B))
+        } else {
+            listOf(Color(0x4DAF302B), Color(0x1FAF302B))
+        }
+    )
 }
 
 /** The pack deletion's confirmation, in the house dialog's shape
@@ -392,7 +445,20 @@ private fun PackDeleteDialog(
             Text(stringResource(R.string.subs_packs_delete_body, entry.label))
         },
         confirmButton = {
-            AuraTextButton(onClick = onConfirm) {
+            // The destructive confirm (Neon subtitle audit,
+            // D-1): the kit's contained destructive button —
+            // errorContainer over onErrorContainer — never the
+            // green primary it replaced, wearing the norm's
+            // destructive hairline on its squircle and the
+            // 48 dp touch floor on THIS button (the kit
+            // component's own register is untouched; the
+            // shared floor is a separate call).
+            AuraDestructiveButton(
+                onClick = onConfirm,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .border(1.dp, destructiveHairlineBrush(), AuraSquircleSmall),
+            ) {
                 Text(stringResource(R.string.subs_packs_delete))
             }
         },
@@ -527,17 +593,42 @@ private fun ModelGateDialog(
                             SubtitleModelGate.State.NO_MODEL -> stringResource(
                                 R.string.subs_gate_no_model_body, gate.modelLabel
                             )
-                            SubtitleModelGate.State.NEMOTRON_MISSING -> stringResource(
-                                R.string.subs_gate_missing_body,
-                                gate.activeModelName,
-                                gate.modelLabel,
-                            )
-                            SubtitleModelGate.State.NEMOTRON_INACTIVE_WITH_BATCH ->
-                                stringResource(
-                                    R.string.subs_gate_inactive_body,
-                                    gate.modelName,
-                                    gate.activeModelName,
-                                )
+                            // The gate bodies name the active model
+                            // when the catalogue has a name for it;
+                            // an imported file has none, and the
+                            // no-name variants speak without one —
+                            // the old placeholder ("the current
+                            // model") read as a tautology (D-3).
+                            SubtitleModelGate.State.NEMOTRON_MISSING -> {
+                                val activeName = gate.activeModelName
+                                if (activeName != null) {
+                                    stringResource(
+                                        R.string.subs_gate_missing_body,
+                                        activeName,
+                                        gate.modelLabel,
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.subs_gate_missing_body_noname,
+                                        gate.modelLabel,
+                                    )
+                                }
+                            }
+                            SubtitleModelGate.State.NEMOTRON_INACTIVE_WITH_BATCH -> {
+                                val activeName = gate.activeModelName
+                                if (activeName != null) {
+                                    stringResource(
+                                        R.string.subs_gate_inactive_body,
+                                        gate.modelName,
+                                        activeName,
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.subs_gate_inactive_body_noname,
+                                        gate.modelName,
+                                    )
+                                }
+                            }
                             SubtitleModelGate.State.NEMOTRON_INACTIVE_NO_BATCH ->
                                 stringResource(
                                     R.string.subs_gate_inactive_no_batch_body,
@@ -726,37 +817,41 @@ private fun LiveSubtitleScreenDarkPreview() {
 
 @Composable
 private fun LiveSubtitleScreenPreviewContent() {
-    val labels = listOf("Automatic", "English (en-US)", "Español (es-ES)")
-    LiveSubtitleScreen(
-        state = LiveSubtitleState(
-            sourceTags = listOf("auto", "en-US", "es-ES"),
-            sourceLabels = labels,
-            sourceIndex = 0,
-            targetTags = listOf("auto", "en-US", "es-ES"),
-            targetLabels = labels,
-            targetIndex = 1,
-            srtAvailable = true,
-            packs = SubtitlePacksUi(
-                entries = listOf(
-                    SubtitlePackEntryUi("en", "English"),
-                    SubtitlePackEntryUi("es", "Español"),
+    val labels = listOf("Automatic", "English (United States)", "Español (España)")
+    // The shell wraps the screen as the activity hosts it, so the
+    // preview shows the device canvas (D-6).
+    AuraAuroraShell {
+        LiveSubtitleScreen(
+            state = LiveSubtitleState(
+                sourceTags = listOf("auto", "en-US", "es-ES"),
+                sourceLabels = labels,
+                sourceIndex = 0,
+                targetTags = listOf("auto", "en-US", "es-ES"),
+                targetLabels = labels,
+                targetIndex = 1,
+                srtAvailable = true,
+                packs = SubtitlePacksUi(
+                    entries = listOf(
+                        SubtitlePackEntryUi("en", "English"),
+                        SubtitlePackEntryUi("es", "Español"),
+                    ),
+                    loading = false,
                 ),
-                loading = false,
             ),
-        ),
-        advancedCommands = null,
-        onSourceSelected = {},
-        onTargetSelected = {},
-        onStartClick = {},
-        onSaveSrtClick = {},
-        onAdvancedClick = {},
-        onCopyAllowCommand = {},
-        onAdvancedDismiss = {},
-        onGateDownloadAndActivate = {},
-        onGateDownloadOnly = {},
-        onGateActivate = {},
-        onGateContinueBatch = {},
-        onGateDismiss = {},
-        onDeletePack = {},
-    )
+            advancedCommands = null,
+            onSourceSelected = {},
+            onTargetSelected = {},
+            onStartClick = {},
+            onSaveSrtClick = {},
+            onAdvancedClick = {},
+            onCopyAllowCommand = {},
+            onAdvancedDismiss = {},
+            onGateDownloadAndActivate = {},
+            onGateDownloadOnly = {},
+            onGateActivate = {},
+            onGateContinueBatch = {},
+            onGateDismiss = {},
+            onDeletePack = {},
+        )
+    }
 }
