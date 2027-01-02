@@ -104,7 +104,8 @@ internal class FileTrojanSession(
                         )
                     }
                     store.writeText(
-                        packageDir, "traducciones.json", TrojanStore.renderJson(pairs)
+                        packageDir, "traducciones.json",
+                        TrojanStore.renderJsonValue(pairs)
                     )
                 }
                 for ((name, content) in filesCopy) {

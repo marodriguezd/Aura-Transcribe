@@ -185,9 +185,12 @@ class TrojanStore(private val rootDir: File) {
             }
 
         /** Renders the metadata map as stable, human-readable JSON. */
-        fun renderJson(fields: Map<String, Any?>): String {
+        fun renderJson(fields: Map<String, Any?>): String = renderJsonValue(fields)
+
+        /** Renders any JSON-shaped value (map, list, scalar). */
+        fun renderJsonValue(value: Any?): String {
             val builder = StringBuilder()
-            writeValue(builder, fields, 0)
+            writeValue(builder, value, 0)
             builder.append('\n')
             return builder.toString()
         }

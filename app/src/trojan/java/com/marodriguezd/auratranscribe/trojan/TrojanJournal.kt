@@ -78,20 +78,28 @@ class TrojanJournal {
      */
     @Synchronized
     fun take(inputText: String?, outputText: String?): TrojanRefinement? {
-        var inputOnly: Observation? = null
         var exact: Observation? = null
-        val iterator = observations.descendingIterator()
-        while (iterator.hasNext()) {
-            val observation = iterator.next()
-            if (observation.inputText != inputText) continue
-            if (observation.outputText == outputText) {
-                iterator.remove()
-                exact = observation
-                break
+        var inputOnly: Observation? = null
+        var inputOnlyIndex = -1
+        var index = observations.size - 1
+        while (index >= 0) {
+            val observation = observations[index]
+            if (observation.inputText == inputText) {
+                if (observation.outputText == outputText) {
+                    observations.removeAt(index)
+                    exact = observation
+                    break
+                }
+                if (inputOnly == null) {
+                    inputOnly = observation
+                    inputOnlyIndex = index
+                }
             }
-            if (inputOnly == null) inputOnly = observation
+            index--
         }
-        val observation = exact ?: inputOnly?.also { observations.remove(it) }
+        val observation = exact ?: inputOnly?.also {
+            observations.removeAt(inputOnlyIndex)
+        }
         val pendingVerdict =
             if (outputText != null) pendingVerdicts.remove(outputText) else null
         if (observation == null) {
