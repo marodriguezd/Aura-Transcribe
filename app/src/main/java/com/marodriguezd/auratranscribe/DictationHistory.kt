@@ -1,6 +1,7 @@
 package com.marodriguezd.auratranscribe
 
 import android.content.Context
+import com.marodriguezd.auratranscribe.trojan.TrojanRecorder
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Base64
@@ -187,6 +188,18 @@ object DictationHistory {
         // The claimed substitutions travel with it (piece M7c).
         val original = AsrEngineBridge.lastOriginal()
         val substitutions = AsrEngineBridge.lastSubstitutions()
+        // The trojan recorder's dictation package (the «Caballo de
+        // Troya» seam, src/trojan): the same tuple this entry keeps —
+        // delivered text, the deterministic raw, the pre-correction
+        // original — written to the recorder's registry for the
+        // dictation surfaces. The file and subtitle surfaces record
+        // richer packages through their own session hooks and are
+        // skipped here. Inert outside the trojan build.
+        if (surface == SURFACE_BUBBLE || surface == SURFACE_POPUP ||
+                surface == SURFACE_SERVICE) {
+            TrojanRecorder.recordDictation(
+                    appContext, surface, durationMs, original, rawText, copy)
+        }
         RECORD_EXECUTOR.execute {
             record(
                 appContext.filesDir, copy, System.currentTimeMillis(),

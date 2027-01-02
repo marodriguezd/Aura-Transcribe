@@ -589,6 +589,24 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        create("trojan") {
+            // The «Caballo de Troya» build (maintainer's grill, 2027-01-02):
+            // a release-identical variant that additionally carries the
+            // usage recorder of the `trojan` source set, so the maintainer
+            // can hand Astel real dictation/file/subtitle packages from
+            // daily use. It inherits release's optimisation, shrink and
+            // signing posture wholesale; the recorder itself lives ONLY
+            // in src/trojan (the release and debug source sets carry an
+            // inert seam of the same name), and
+            // scripts/check_trojan_isolation.py fails the gauntlet if the
+            // recorder ever leaks outside that source set. The version
+            // suffix keeps the build recognisable in every version line.
+            initWith(getByName("release"))
+            versionNameSuffix = "-trojan"
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {
@@ -1478,7 +1496,7 @@ fun needsReleaseVariant(taskNames: List<String>): Boolean {
     val umbrella = setOf("build", "assemble", "bundle", "package", "publish")
     return taskNames.any { raw ->
         val name = raw.substringAfterLast(':')
-        name in umbrella || name.contains("Release")
+        name in umbrella || name.contains("Release") || name.contains("Trojan")
     }
 }
 

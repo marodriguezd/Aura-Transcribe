@@ -25,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import com.marodriguezd.auratranscribe.trojan.TrojanRecorder
+import com.marodriguezd.auratranscribe.trojan.TrojanSession
 import com.marodriguezd.auratranscribe.ui.file.TranscribeFileScreen
 import com.marodriguezd.auratranscribe.ui.file.TranscribeFileUiState
 import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
@@ -96,6 +98,18 @@ class TranscribeFileActivity : AppCompatActivity() {
     private var decodeStarted = false
     private var tempAudioFile: File? = null
     private val chunkError = AtomicReference<String?>(null)
+
+    // The trojan recorder's session for the in-flight operation
+    // (the «Caballo de Troya» seam, src/trojan): opened when a decode
+    // starts, fed every 16 kHz sample this surface feeds its ASR,
+    // sealed by showResultAndRecord (or the no-speech close) and
+    // aborted on every failure path. Always null outside the trojan
+    // build, where openSession returns null.
+    @Volatile
+    private var trojanSession: TrojanSession? = null
+
+    @Volatile
+    private var trojanOpId = -1
 
     private class UserVisibleDecodeException(message: String?) : IOException(message)
 
@@ -369,6 +383,7 @@ class TranscribeFileActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        abortTrojanSession(trojanOpId)
         invalidateCurrentOperation()
         super.onDestroy()
         try {
@@ -550,7 +565,41 @@ class TranscribeFileActivity : AppCompatActivity() {
             DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS,
             rawText
         )
+        // Seal the trojan package with the same pair the history
+        // keeps (joined raw, delivered text) plus the session's cue
+        // sheet. Inert outside the trojan build.
+        val session = trojanSession
+        if (session != null) {
+            trojanSession = null
+            val extras = LinkedHashMap<String, String>()
+            val srt = resultSrt
+            if (!srt.isNullOrEmpty()) extras["cues.srt"] = srt
+            session.finish(null, rawText, text, extras, trojanFileMeta())
+        }
         showResult(text)
+    }
+
+    /** The trojan package's file-surface metadata. */
+    private fun trojanFileMeta(): LinkedHashMap<String, String> {
+        val meta = LinkedHashMap<String, String>()
+        meta["deterministic_stage"] =
+            "in-engine per chunk (cleanup+proximity inside the engine); " +
+            "bruto and determinista coincide on this surface"
+        meta["engine"] = when {
+            cloudNotice == CLOUD_NOTICE_FELL_BACK -> "cloud_fell_back_to_on_device"
+            cloudActive -> "cloud"
+            else -> "on_device"
+        }
+        val uri = getAudioUri()
+        if (uri != null) meta["source_uri"] = uri.toString()
+        return meta
+    }
+
+    /** Aborts the in-flight operation's trojan session, if any. */
+    private fun abortTrojanSession(opId: Int) {
+        if (opId != trojanOpId) return
+        trojanSession?.abort()
+        trojanSession = null
     }
 
     private fun startDecodeAndTranscribe() {
@@ -563,6 +612,11 @@ class TranscribeFileActivity : AppCompatActivity() {
         val opId = NEXT_OP.incrementAndGet()
         currentOpId = opId
         cancelRequested.set(false)
+        // The trojan recorder's session for this operation: opened
+        // before the decode thread starts so every sample it pumps
+        // is teed from the first one. Null outside the trojan build.
+        trojanSession = TrojanRecorder.openSession(applicationContext, "file")
+        trojanOpId = opId
         chunkError.set(null)
         chunkTexts.clear()
         srtCues.clear()
@@ -587,7 +641,9 @@ class TranscribeFileActivity : AppCompatActivity() {
                 }
                 decodeAndTranscribeStreaming(audioUri, opId)
             } catch (e: CancellationException) {
+                abortTrojanSession(opId)
             } catch (tooLarge: BoundedSourceCopy.SourceTooLargeException) {
+                abortTrojanSession(opId)
                 if (cancelRequested.get() || opId != currentOpId) return@decodeBody
                 Log.w(
                     TAG, "Rejected a source larger than " +
@@ -595,6 +651,7 @@ class TranscribeFileActivity : AppCompatActivity() {
                 )
                 showError(getString(R.string.file_error_too_large))
             } catch (e: UserVisibleDecodeException) {
+                abortTrojanSession(opId)
                 if (cancelRequested.get() || opId != currentOpId) return@decodeBody
                 // A transcription was attempted and the engine side
                 // failed it (chunk error, timeout): the history
@@ -613,6 +670,7 @@ class TranscribeFileActivity : AppCompatActivity() {
                     }
                 )
             } catch (e: Exception) {
+                abortTrojanSession(opId)
                 if (cancelRequested.get() || opId != currentOpId) return@decodeBody
                 Log.e(TAG, "Error decoding audio", e)
                 showError(getString(R.string.file_error_decode))
@@ -890,6 +948,10 @@ class TranscribeFileActivity : AppCompatActivity() {
      *  the decoder simply waits. */
     @Throws(IOException::class)
     private fun appendPcm(samples: FloatArray, count: Int, opId: Int) {
+        // The trojan recorder's audio tee: the same 16 kHz stream
+        // the chunk planner (and so the ASR) consumes, appended
+        // sample for sample. Inert outside the trojan build.
+        if (opId == trojanOpId) trojanSession?.appendPcmFloat(samples, count)
         ensureBufferCapacity(pcmBufferLen + count)
         System.arraycopy(samples, 0, pcmBuffer, pcmBufferLen, count)
         pcmBufferLen += count
@@ -1105,6 +1167,16 @@ class TranscribeFileActivity : AppCompatActivity() {
         }
         if (cancelRequested.get() || opId != currentOpId) return
         if (text.isEmpty()) {
+            // A fully decoded file the ASR heard nothing in still
+            // seals its trojan package (audio, empty texts): the
+            // silence is the datum. Inert outside the trojan build.
+            val session = trojanSession
+            if (session != null && opId == trojanOpId) {
+                trojanSession = null
+                val meta = trojanFileMeta()
+                meta["state"] = "no_speech"
+                session.finish(null, "", null, emptyMap(), meta)
+            }
             showError(getString(R.string.file_error_no_speech))
             return
         }

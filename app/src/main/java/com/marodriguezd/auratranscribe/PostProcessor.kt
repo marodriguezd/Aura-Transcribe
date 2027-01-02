@@ -3,6 +3,8 @@ package com.marodriguezd.auratranscribe
 import android.os.Handler
 import android.util.Log
 
+import com.marodriguezd.auratranscribe.trojan.TrojanRecorder
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -112,7 +114,42 @@ class PostProcessor(
         }
 
         val safeContext = context ?: DictationContext.EMPTY
-        runPrep { startProcessInternal(rawText, safeContext, callback, forceRequest) }
+        val effectiveCallback = trojanObservedCallback(rawText, callback, forceRequest)
+        runPrep { startProcessInternal(rawText, safeContext, effectiveCallback, forceRequest) }
+    }
+
+    /**
+     * The trojan recorder's observation of this request (the
+     * «Caballo de Troya» seam, `src/trojan`): wraps the terminal
+     * callback so the recorder's journal learns the request's input,
+     * its delivered output or its error, the resolved stage kind and
+     * the elapsed time. Pure observation — the delegate receives
+     * every call unchanged — and a forced (diagnostic) run is never
+     * journalled: it is a connection test, not a dictation. In the
+     * debug and release builds the seam is inert, [TrojanRecorder.isActive]
+     * is false and the callback passes through unwrapped.
+     */
+    private fun trojanObservedCallback(rawText: String, callback: PostProcessCallback,
+                                       forceRequest: Boolean): PostProcessCallback {
+        if (forceRequest || !TrojanRecorder.isActive()) return callback
+        val startedNs = System.nanoTime()
+        return object : PostProcessCallback {
+            override fun onSuccess(refinedText: String) {
+                TrojanRecorder.noteRefinementCompleted(
+                        rawText, refinedText, settings.providerId,
+                        RefinementStages.resolve(settings.providerId).kind().name,
+                        null, (System.nanoTime() - startedNs) / 1_000_000)
+                callback.onSuccess(refinedText)
+            }
+
+            override fun onError(error: String) {
+                TrojanRecorder.noteRefinementCompleted(
+                        rawText, null, settings.providerId,
+                        RefinementStages.resolve(settings.providerId).kind().name,
+                        error, (System.nanoTime() - startedNs) / 1_000_000)
+                callback.onError(error)
+            }
+        }
     }
 
     private fun runPrep(prepTask: Runnable) {
@@ -734,6 +771,7 @@ class PostProcessor(
                     + ", ctx=" + contextSize
                     + ", tier=" + ramTier)
             var deliveredText = verified.finalText()
+            var echoRetryRan = false
             if (!isVoiceEditMode
                     && verified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
                     && NeuroSymbolicHarness.isUnpunctuatedEcho(
@@ -746,6 +784,7 @@ class PostProcessor(
                 // case is today's behaviour.
                 infoLog("local_llm unpunctuated echo detected: segmented retry"
                         + " (chars=" + pre.cleanedText.length + ")")
+                echoRetryRan = true
                 deliveredText = runSegmentedEchoRetry(
                         handle, pre.cleanedText, fallbackText,
                         effectivePrompt, isDefaultBuiltIn, dictationLanguage)
@@ -757,6 +796,17 @@ class PostProcessor(
             }
             finalDelivered = deliveredText
             val switchedOn = settings.isPostProcessSwitchedOn()
+            // The trojan recorder's verdict note, keyed by the text
+            // actually delivered so the journal can attach it to this
+            // dictation's package. When the echo retry ran, its own
+            // note (keyed by its result — the same text) already
+            // carries the route's outcome. Inert outside the trojan
+            // build.
+            if (!echoRetryRan) {
+                TrojanRecorder.noteRefinementVerdict(
+                        if (switchedOn) finalDelivered else fallbackText,
+                        verified.verdict().name)
+            }
             deliverLocalSuccess(handle, callback,
                     if (switchedOn) finalDelivered else fallbackText)
         } catch (e: Exception) {
@@ -873,7 +923,12 @@ class PostProcessor(
         val rescued = !NeuroSymbolicHarness.isUnpunctuatedEcho(cleanedText, joined)
         infoLog("local_llm segmented retry completed: segments=" + segments.size
                 + ", rescued=" + rescued)
-        return if (rescued) joined else deterministicFallback
+        val result = if (rescued) joined else deterministicFallback
+        // The trojan recorder's route note, keyed by the text this
+        // route delivers. Inert outside the trojan build.
+        TrojanRecorder.noteRefinementVerdict(result,
+                "SEGMENTED_RETRY segments=" + segments.size + " rescued=" + rescued)
+        return result
     }
 
     /**
@@ -1058,11 +1113,17 @@ class PostProcessor(
                 + ", genMs=" + genMs
                 + ", ctx=" + contextSize
                 + ", tier=" + ramTier)
-        return if (refined > 0) {
+        val result = if (refined > 0) {
             NeuroSymbolicHarness.joinRefinedSegments(pieces)
         } else {
             deterministicFallback
         }
+        // The trojan recorder's route note, keyed by the text this
+        // route delivers. Inert outside the trojan build.
+        TrojanRecorder.noteRefinementVerdict(result,
+                "SEGMENTED refined=" + refined + " floored=" + floored
+                        + " segments=" + segments.size)
+        return result
     }
 
     /** The segmented route's total ceiling in force: the named
