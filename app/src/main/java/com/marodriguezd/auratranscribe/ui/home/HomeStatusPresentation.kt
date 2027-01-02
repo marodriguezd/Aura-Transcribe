@@ -92,6 +92,10 @@ enum class HomeEntryGlyph {
     /** A microphone: the popup, the recognition service, the IME
      *  and entries recorded before surfaces were stored. */
     MIC,
+
+    /** The subtitles glyph: a finished live-subtitle session
+     *  (the microphone is the dictation's own mark, §3.2). */
+    SUBTITLES,
 }
 
 /** Pure formatting for the history entries' board furniture. */
@@ -101,6 +105,7 @@ object HomeHistoryFormat {
     fun glyphFor(surface: String?): HomeEntryGlyph = when (surface) {
         DictationHistory.SURFACE_BUBBLE -> HomeEntryGlyph.MARK
         DictationHistory.SURFACE_FILE -> HomeEntryGlyph.NOTE
+        DictationHistory.SURFACE_SUBTITLES -> HomeEntryGlyph.SUBTITLES
         else -> HomeEntryGlyph.MIC
     }
 

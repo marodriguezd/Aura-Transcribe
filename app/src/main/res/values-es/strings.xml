@@ -642,6 +642,7 @@
     <string name="home_bubble_card_on">Activa sobre apps</string>
     <string name="home_bubble_card_off">Desactivada</string>
     <string name="home_last_dictation">Último dictado</string>
+    <string name="home_last_session">Última sesión</string>
     <string name="home_band_stats">%1$s palabras · %2$d dictados</string>
     <string name="insights_title">Estadísticas</string>
     <string name="insights_subtitle">Todo esto se calcula en este dispositivo a partir de tu historial de dictados. Nada sale del teléfono.</string>

@@ -642,6 +642,7 @@
     <string name="home_bubble_card_on">Active par-dessus les applis</string>
     <string name="home_bubble_card_off">Désactivée</string>
     <string name="home_last_dictation">Dernière dictée</string>
+    <string name="home_last_session">Dernière session</string>
     <string name="home_band_stats">%1$s mots · %2$d dictées</string>
     <string name="insights_title">Statistiques</string>
     <string name="insights_subtitle">Tout est calculé sur cet appareil à partir de votre historique de dictées. Rien ne quitte le téléphone.</string>
