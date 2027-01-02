@@ -150,6 +150,10 @@ class HomeStatusPresentationTest {
             HomeHistoryFormat.glyphFor(DictationHistory.SURFACE_FILE),
         )
         assertEquals(
+            HomeEntryGlyph.SUBTITLES,
+            HomeHistoryFormat.glyphFor(DictationHistory.SURFACE_SUBTITLES),
+        )
+        assertEquals(
             HomeEntryGlyph.MIC,
             HomeHistoryFormat.glyphFor(DictationHistory.SURFACE_IME),
         )

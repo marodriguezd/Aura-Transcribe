@@ -679,6 +679,7 @@
     <string name="home_bubble_card_on">Active over apps</string>
     <string name="home_bubble_card_off">Off</string>
     <string name="home_last_dictation">Last dictation</string>
+    <string name="home_last_session">Last session</string>
     <string name="home_band_stats">%1$s words · %2$d dictations</string>
     <string name="insights_title">Insights</string>
     <string name="insights_subtitle">Everything here is computed on this device from your dictation history. Nothing leaves the phone.</string>

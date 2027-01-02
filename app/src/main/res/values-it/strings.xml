@@ -642,6 +642,7 @@
     <string name="home_bubble_card_on">Attiva sopra le app</string>
     <string name="home_bubble_card_off">Disattivata</string>
     <string name="home_last_dictation">Ultima dettatura</string>
+    <string name="home_last_session">Ultima sessione</string>
     <string name="home_band_stats">%1$s parole · %2$d dettature</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>

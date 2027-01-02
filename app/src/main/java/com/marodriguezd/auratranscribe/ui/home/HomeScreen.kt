@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -778,7 +780,18 @@ private fun QuickCards(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(R.string.home_last_dictation),
+                            // The card's title names the entry's
+                            // origin (Neon audit D-8): a finished
+                            // subtitle session is the last session,
+                            // not a dictation; every other origin
+                            // keeps the dictation's title.
+                            text = stringResource(
+                                if (latest.surface == DictationHistory.SURFACE_SUBTITLES) {
+                                    R.string.home_last_session
+                                } else {
+                                    R.string.home_last_dictation
+                                }
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f),
@@ -1057,7 +1070,15 @@ private fun HistoryEntryCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.ExpandMore,
+                            // The glyph follows the state (Neon
+                            // audit D-4): up to fold while the
+                            // session stands expanded, down to
+                            // unfold while it stands folded.
+                            imageVector = if (sessionShown) {
+                                Icons.Filled.KeyboardArrowUp
+                            } else {
+                                Icons.Filled.KeyboardArrowDown
+                            },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
@@ -1114,7 +1135,10 @@ private fun HistoryEntryCard(
 // ink over it, not the scheme's on-container roles: the
 // waveform mark on the deep affirmative for the bubble, the
 // note glyph on the amber container for file transcriptions,
-// the microphone on the mint container for the rest.
+// the microphone on the mint container for the rest, and the
+// subtitles glyph on that same mint pair for a finished
+// live-subtitle session (Neon audit D-8: the microphone is the
+// dictation's own mark, §3.2, and a session is not a dictation).
 @Composable
 private fun EntryGlyphChip(surface: String?) {
     val glyph = HomeHistoryFormat.glyphFor(surface)
@@ -1123,11 +1147,13 @@ private fun EntryGlyphChip(surface: String?) {
         HomeEntryGlyph.MARK -> AuraDesignTokens.Affirmative.Container
         HomeEntryGlyph.NOTE -> if (dark) TertiaryContainerDark else TertiaryContainerLight
         HomeEntryGlyph.MIC -> if (dark) SecondaryContainerDark else SecondaryContainerLight
+        HomeEntryGlyph.SUBTITLES -> if (dark) SecondaryContainerDark else SecondaryContainerLight
     }
     val content = when (glyph) {
         HomeEntryGlyph.MARK -> AuraDesignTokens.Affirmative.ContentDark
         HomeEntryGlyph.NOTE -> if (dark) TertiaryDark else TertiaryLight
         HomeEntryGlyph.MIC -> if (dark) SecondaryDark else SecondaryLight
+        HomeEntryGlyph.SUBTITLES -> if (dark) SecondaryDark else SecondaryLight
     }
     Box(
         modifier = Modifier.size(44.dp).background(container, AuraSquircleChip),
@@ -1139,6 +1165,7 @@ private fun EntryGlyphChip(surface: String?) {
                     HomeEntryGlyph.MARK -> R.drawable.ic_aura_mark
                     HomeEntryGlyph.NOTE -> R.drawable.ic_note
                     HomeEntryGlyph.MIC -> R.drawable.ic_mic
+                    HomeEntryGlyph.SUBTITLES -> R.drawable.ic_subtitles
                 }
             ),
             contentDescription = null,
